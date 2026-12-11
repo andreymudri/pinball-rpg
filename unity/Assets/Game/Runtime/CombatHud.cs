@@ -1,6 +1,5 @@
 using PinballRpg.Core;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace PinballRpg.Runtime
 {
@@ -14,6 +13,8 @@ namespace PinballRpg.Runtime
         public bool ShowDevStats = true;
         /// Extra line on the result screen (rewards).
         public string ResultExtra;
+        public System.Action OnRetry;
+        public System.Action OnHome;
 
         float GuiScale => Screen.width / PxSpace.FieldWidth;
         float GuiHeight => Screen.height / GuiScale;
@@ -185,8 +186,10 @@ namespace PinballRpg.Runtime
                     $"time {d.Clock.Elapsed:0.0}s   best combo {d.Combo.Best}", center);
                 if (!string.IsNullOrEmpty(ResultExtra))
                     GUI.Label(new Rect(0, gh / 2 - 8, PxSpace.FieldWidth, 30), ResultExtra, center);
-                if (GUI.Button(new Rect(PxSpace.FieldWidth / 2 - 120, gh / 2 + 30, 240, 80), "Retry", bigBtn))
-                    SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                if (GUI.Button(new Rect(PxSpace.FieldWidth / 2 - 250, gh / 2 + 30, 240, 80), "Retry", bigBtn))
+                    OnRetry?.Invoke();
+                if (GUI.Button(new Rect(PxSpace.FieldWidth / 2 + 10, gh / 2 + 30, 240, 80), "Home", bigBtn))
+                    OnHome?.Invoke();
             }
         }
     }

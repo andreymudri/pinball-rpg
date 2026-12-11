@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using PinballRpg.Core;
 using PinballRpg.Data;
@@ -5,17 +6,27 @@ using UnityEngine;
 
 namespace PinballRpg.Runtime
 {
-    /// Entry point. Spawns itself into any scene that lacks one, so an empty
-    /// scene is enough to play. Content comes from, in order: the `setup` field,
-    /// Resources/CombatSetup.asset, or built-in defaults.
+    /// App shell. Spawns itself into any scene that lacks one, so an empty scene is
+    /// enough to play. Owns content, the player profile and the camera, shows the
+    /// menus, and creates or destroys a fight on demand.
+    /// Content comes from, in order: the `setup` field, Resources/CombatSetup.asset,
+    /// or built-in defaults. Loaded assets are never modified at runtime.
     public class GameRoot : MonoBehaviour
     {
         [SerializeField] CombatSetup setup;
 
+        public CombatSetup Setup => setup;
+        public RosterDef Roster { get; private set; }
+        public BannerDef Banner { get; private set; }
+        public ProfileData Profile { get; private set; }
+        public bool InBattle => director != null;
+
+        readonly IRandom rng = new SystemRandom();
         CombatDirector director;
         CombatHud hud;
-        ProfileData profile;
+        MenuUi menu;
         Camera cam;
+        Vector3 camHome;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void AutoSpawn()
@@ -36,13 +47,64 @@ namespace PinballRpg.Runtime
                 Debug.LogError($"[GameRoot] Combat setup '{setup.name}' is invalid: {why}. Using built-in defaults.");
                 setup = DefaultContent.Create();
             }
+            // Setups saved before the roster existed: fall back to the built-in roster and banner.
+            Roster = setup.roster != null ? setup.roster : DefaultContent.Roster();
+            Banner = setup.banner != null ? setup.banner : DefaultContent.Banner(Roster);
 
-            profile = ProfileStore.LoadOrCreate(() =>
+            Profile = ProfileStore.LoadOrCreate(() =>
                 ProfileRules.NewProfile(setup.party.Where(c => c != null).Select(c => (c.id, c.stars))));
 
             SetupCamera();
+            menu = gameObject.AddComponent<MenuUi>();
+            menu.Root = this;
+        }
+
+        // ---- menu actions ------------------------------------------------------
+
+        public CharacterDef Character(string id) => Roster.Find(id);
+
+        public int LimitBreakOf(string id) => ProfileRules.Find(Profile, id)?.limitBreak ?? 0;
+
+        public List<CharacterDef> PartyDefs() =>
+            Profile.party.Select(Character).Where(c => c != null).ToList();
+
+        /// Returns null if the player can't afford it.
+        public List<PullOutcome> Summon(int count)
+        {
+            var byStars = new Dictionary<int, IReadOnlyList<string>>();
+            foreach (int s in Banner.Rules.Stars) byStars[s] = Roster.IdsWithStars(s);
+            var result = SummonRules.Summon(Profile, Banner.id, Banner.Rules,
+                s => byStars.TryGetValue(s, out var ids) ? ids : null, Banner.FeaturedIds(), rng, count);
+            if (result != null)
+            {
+                ProfileStore.Save(Profile);
+                Debug.Log($"[summon] {count}x -> {string.Join(", ", result.Select(r => $"{r.UnitId}({r.Stars}*,{r.Kind})"))} glimmer={Profile.glimmer}");
+            }
+            return result;
+        }
+
+        public bool SetParty(IList<string> ids)
+        {
+            if (!ProfileRules.TrySetParty(Profile, ids)) return false;
+            ProfileStore.Save(Profile);
+            return true;
+        }
+
+        public void StartBattle()
+        {
+            if (director != null) return;
+            var party = PartyDefs();
+            if (party.Count == 0) party = setup.party.Where(c => c != null).ToList();
+
+            // A runtime-only setup, so the loaded asset is never modified.
+            var fight = ScriptableObject.CreateInstance<CombatSetup>();
+            fight.name = "RuntimeFight";
+            fight.tuning = setup.tuning;
+            fight.stage = setup.stage;
+            fight.party = party.ToArray();
+
             director = new GameObject("Combat").AddComponent<CombatDirector>();
-            director.Begin(setup, c => ProfileRules.Find(profile, c.id)?.limitBreak ?? 0);
+            director.Begin(fight, c => LimitBreakOf(c.id));
             director.Finished += OnFightFinished;
             var fx = director.gameObject.AddComponent<FxSystem>();
             fx.Init(cam);
@@ -54,21 +116,36 @@ namespace PinballRpg.Runtime
             hud.Director = director;
             hud.Fx = fx;
             hud.Perf = perf;
+            hud.OnRetry = () => { EndBattle(); StartBattle(); };
+            hud.OnHome = EndBattle;
             director.PowerInput.IsBlocked = hud.IsOverHud;
+            menu.enabled = false;
+        }
+
+        public void EndBattle()
+        {
+            if (director == null) return;
+            Destroy(director.gameObject);
+            director = null;
+            hud = null;
+            cam.transform.position = camHome;
+            menu.enabled = true;
         }
 
         void OnFightFinished(CombatOutcome outcome)
         {
             string stageId = setup.stage.id;
-            bool firstClear = outcome == CombatOutcome.Victory && !profile.clearedStages.Contains(stageId);
+            bool firstClear = outcome == CombatOutcome.Victory && !Profile.clearedStages.Contains(stageId);
             float hpFraction = (float)director.Health.Current / director.Health.Max;
             int reward = RewardRules.ForFight(outcome, firstClear, hpFraction);
-            ProfileRules.Earn(profile, reward);
-            if (firstClear) profile.clearedStages.Add(stageId);
-            ProfileStore.Save(profile);
-            hud.ResultExtra = $"+{reward} glimmer{(firstClear ? " (first clear!)" : "")}   total {profile.glimmer}";
-            Debug.Log($"[profile] reward={reward} first_clear={firstClear} glimmer={profile.glimmer}");
+            ProfileRules.Earn(Profile, reward);
+            if (firstClear) Profile.clearedStages.Add(stageId);
+            ProfileStore.Save(Profile);
+            hud.ResultExtra = $"+{reward} glimmer{(firstClear ? " (first clear!)" : "")}   total {Profile.glimmer}";
+            Debug.Log($"[profile] reward={reward} first_clear={firstClear} glimmer={Profile.glimmer}");
         }
+
+        // ---- setup ------------------------------------------------------------
 
         static bool IsValid(CombatSetup s, out string why)
         {
@@ -87,7 +164,8 @@ namespace PinballRpg.Runtime
             cam.orthographic = true;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.07f, 0.08f, 0.12f);
-            cam.transform.position = new Vector3(PxSpace.FieldWidth * PxSpace.Scale / 2f, -PxSpace.FieldHeight * PxSpace.Scale / 2f, -10f);
+            camHome = new Vector3(PxSpace.FieldWidth * PxSpace.Scale / 2f, -PxSpace.FieldHeight * PxSpace.Scale / 2f, -10f);
+            cam.transform.position = camHome;
         }
 
         void Update()
