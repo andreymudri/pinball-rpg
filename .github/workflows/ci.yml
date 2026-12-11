@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-tests:
+    name: Core rules tests (.NET)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Run combat rule tests
+        run: dotnet test tools/core-tests/CoreTests.csproj --logger "console;verbosity=normal"
+
+  unity-tests:
+    name: Unity EditMode tests
+    runs-on: ubuntu-latest
+    needs: core-tests
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+    steps:
+      - name: Check for a Unity licence secret
+        id: licence
+        run: echo "present=${{ env.UNITY_LICENSE != '' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Explain the skip
+        if: steps.licence.outputs.present != 'true'
+        run: echo "::notice::UNITY_LICENSE secret is not set, so the Unity EditMode tests were skipped. The .NET core tests still ran. See README > CI."
+
+      - uses: actions/checkout@v4
+        if: steps.licence.outputs.present == 'true'
+
+      - uses: actions/cache@v4
+        if: steps.licence.outputs.present == 'true'
+        with:
+          path: unity/Library
+          key: unity-library-${{ hashFiles('unity/Packages/packages-lock.json', 'unity/ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: unity-library-
+
+      - uses: game-ci/unity-test-runner@v4
+        if: steps.licence.outputs.present == 'true'
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity
+          testMode: editmode
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
