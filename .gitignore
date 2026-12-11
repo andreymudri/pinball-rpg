@@ -22,3 +22,7 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+
+# .NET core tests
+tools/core-tests/bin/
+tools/core-tests/obj/
