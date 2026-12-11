@@ -16,6 +16,10 @@ unity/*.csproj
 unity/*.sln
 unity/.vs/
 unity/.idea/
+unity/.utmp/
+
+# Local build output
+build/
 
 # OS
 .DS_Store
