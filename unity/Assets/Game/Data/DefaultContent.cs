@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PinballRpg.Core;
 using UnityEngine;
 
 namespace PinballRpg.Data
@@ -50,8 +51,24 @@ namespace PinballRpg.Data
         public static StageDef Stage(out List<EnemyDef> enemies)
         {
             var slime = Enemy("blob", "Blob", 120, 44f, new Color(0.85f, 0.3f, 0.35f), false);
+            slime.firstActionDelay = 4f;
+            slime.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 25f, windup: 1.2f, cooldown: 6f));
+
             var shell = Enemy("shellback", "Shellback", 260, 52f, new Color(0.9f, 0.55f, 0.2f), false);
+            shell.firstActionDelay = 3f;
+            shell.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Barrier, 4f, windup: 0.8f, cooldown: 4f));
+            shell.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 45f, windup: 1.5f, cooldown: 4f));
+
             var boss = Enemy("warden", "Warden", 1500, 90f, new Color(0.75f, 0.15f, 0.45f), true);
+            boss.firstActionDelay = 2f;
+            boss.enrageBelowHpFraction = 0.5f;
+            boss.enrageSpeedMultiplier = 1.5f;
+            boss.summon = slime;
+            boss.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 70f, windup: 1.5f, cooldown: 4f));
+            boss.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Summon, 2f, windup: 1f, cooldown: 5f));
+            boss.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Barrier, 5f, windup: 1f, cooldown: 4f));
+            boss.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 110f, windup: 2.2f, cooldown: 5f));
+
             enemies = new List<EnemyDef> { slime, shell, boss };
 
             var stage = ScriptableObject.CreateInstance<StageDef>();
