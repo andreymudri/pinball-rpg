@@ -8,6 +8,10 @@ namespace PinballRpg.Data
     {
         public PhysicsTuning tuning;
         public StageDef stage;
+        [Tooltip("Default party for a brand-new profile (the starters).")]
         public CharacterDef[] party = new CharacterDef[3];
+        [Tooltip("Every collectible character.")]
+        public RosterDef roster;
+        public BannerDef banner;
     }
 }
