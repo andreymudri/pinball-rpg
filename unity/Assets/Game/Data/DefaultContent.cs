@@ -30,11 +30,11 @@ namespace PinballRpg.Data
             return setup;
         }
 
-        public static CharacterDef Character(string id, string name, Color color, int hp, float attack, float need, SkillDef skill)
+        public static CharacterDef Character(string id, string name, Color color, int hp, float attack, float need, SkillDef skill, int stars = 3)
         {
             var c = ScriptableObject.CreateInstance<CharacterDef>();
             c.name = name;
-            c.id = id; c.displayName = name; c.color = color;
+            c.id = id; c.displayName = name; c.color = color; c.stars = stars;
             c.maxHp = hp; c.attack = attack; c.skillGaugeNeed = need; c.skill = skill;
             return c;
         }
@@ -73,6 +73,7 @@ namespace PinballRpg.Data
 
             var stage = ScriptableObject.CreateInstance<StageDef>();
             stage.name = "TrainingGrounds";
+            stage.id = "training_grounds";
             stage.displayName = "Training Grounds";
             stage.timeLimitSeconds = 180f;
             stage.waves = new List<WaveDef>
