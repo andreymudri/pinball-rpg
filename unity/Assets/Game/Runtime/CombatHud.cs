@@ -26,7 +26,8 @@ namespace PinballRpg.Runtime
             float y = (Screen.height - screenPos.y) / GuiScale;
             bool bottomBar = y > GuiHeight - 170f;
             bool devToggles = ShowDevStats && y < 280f && x > 520f;
-            return bottomBar || devToggles || Director.Outcome != CombatOutcome.Ongoing;
+            bool pauseButton = y < 100f && x > 450f && x < 540f;
+            return bottomBar || devToggles || pauseButton || Director.Paused || Director.Outcome != CombatOutcome.Ongoing;
         }
 
         string SessionMinText() => Perf.SessionMinFps < 10000f ? Perf.SessionMinFps.ToString("0") : "-";
@@ -48,7 +49,7 @@ namespace PinballRpg.Runtime
 
             // Top bar: stage, wave, timer, party HP
             float remaining = d.Clock.Remaining;
-            GUI.Label(new Rect(40, 30, 480, 30),
+            GUI.Label(new Rect(40, 30, 420, 30),
                 $"{d.Setup.stage.displayName}   Wave {Mathf.Min(d.WaveIndex + 1, d.WaveCount)}/{d.WaveCount}   " +
                 $"{(int)remaining / 60}:{(int)remaining % 60:00}", label);
             float hpFrac = (float)d.Health.Current / d.Health.Max;
@@ -59,6 +60,12 @@ namespace PinballRpg.Runtime
             GUI.color = prevColor;
             GUI.Label(new Rect(40, 78, 440, 24), $"HP {d.Health.Current}/{d.Health.Max}   combo {d.Combo.Count}" +
                 (d.PowerTimer > 0f ? $"   POWER x{d.PowerMultiplier:0}" : ""), small);
+
+            // Pause button
+            GUI.enabled = d.Outcome == CombatOutcome.Ongoing && !d.Paused;
+            if (GUI.Button(new Rect(460, 24, 70, 60), "II", bigBtn))
+                d.SetPaused(true);
+            GUI.enabled = true;
 
             // Dev stats and toggles
             if (ShowDevStats)
@@ -121,7 +128,7 @@ namespace PinballRpg.Runtime
                 var m = d.Party[i];
                 int pct = Mathf.FloorToInt(100f * m.Gauge.Fraction);
                 GUI.color = m.Def.color;
-                GUI.enabled = m.Gauge.IsReady && d.Outcome == CombatOutcome.Ongoing;
+                GUI.enabled = m.Gauge.IsReady && d.Outcome == CombatOutcome.Ongoing && !d.Paused;
                 if (GUI.Button(new Rect(30 + i * 230, gh - 160, 200, 130),
                         $"{m.Def.displayName}\n{m.Def.skill.displayName}\n{(m.Gauge.IsReady ? "READY" : pct + "%")}", bigBtn))
                     d.TryUseSkill(i);
@@ -167,6 +174,19 @@ namespace PinballRpg.Runtime
                 GUI.color = new Color(1f, 0.1f, 0.1f, 0.35f * d.DamageFlash);
                 GUI.DrawTexture(new Rect(0, 0, PxSpace.FieldWidth, gh), SpriteFactory.White);
                 GUI.color = prevColor;
+            }
+
+            // Pause overlay
+            if (d.Paused)
+            {
+                GUI.color = new Color(0, 0, 0, 0.6f);
+                GUI.DrawTexture(new Rect(0, 0, PxSpace.FieldWidth, gh), SpriteFactory.White);
+                GUI.color = prevColor;
+                GUI.Label(new Rect(0, gh / 2 - 120, PxSpace.FieldWidth, 80), "PAUSED", title);
+                if (GUI.Button(new Rect(PxSpace.FieldWidth / 2 - 250, gh / 2 + 30, 240, 80), "Resume", bigBtn))
+                    d.SetPaused(false);
+                if (GUI.Button(new Rect(PxSpace.FieldWidth / 2 + 10, gh / 2 + 30, 240, 80), "Give up", bigBtn))
+                    OnHome?.Invoke();
             }
 
             // Result overlay

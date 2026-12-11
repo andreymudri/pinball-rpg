@@ -7,7 +7,7 @@ namespace PinballRpg.Runtime
 {
     /// Loads and saves the player profile as JSON in Application.persistentDataPath.
     /// Saves go to a temp file first and then replace the old one, so a crash mid-write
-    /// can't corrupt the profile. An unreadable file is kept as profile.corrupt.json.
+    /// can't corrupt the profile. An unreadable file is kept as profile.corrupt.<time>.json.
     public static class ProfileStore
     {
         const string FileName = "profile.json";
@@ -17,6 +17,12 @@ namespace PinballRpg.Runtime
         public static ProfileData LoadOrCreate(Func<ProfileData> createNew)
         {
             string path = FilePath;
+            // A crash between writing the temp file and swapping it in leaves only the temp file.
+            if (!File.Exists(path) && File.Exists(path + ".tmp"))
+            {
+                try { File.Move(path + ".tmp", path); }
+                catch (Exception e) { Debug.LogWarning($"[profile] Could not recover the temp save: {e.Message}"); }
+            }
             if (File.Exists(path))
             {
                 try
@@ -29,7 +35,9 @@ namespace PinballRpg.Runtime
                 {
                     Debug.LogError($"[profile] Could not read {path}: {e.Message}; starting a new profile.");
                 }
-                try { File.Copy(path, Path.Combine(Application.persistentDataPath, "profile.corrupt.json"), true); }
+                // Timestamped, so a second bad load never overwrites the first backup.
+                string backup = $"profile.corrupt.{DateTime.UtcNow:yyyyMMddHHmmss}.json";
+                try { File.Copy(path, Path.Combine(Application.persistentDataPath, backup), true); }
                 catch (Exception e) { Debug.LogWarning($"[profile] Could not back up the unreadable profile: {e.Message}"); }
             }
             var fresh = createNew();
@@ -44,8 +52,9 @@ namespace PinballRpg.Runtime
             try
             {
                 File.WriteAllText(tmp, JsonUtility.ToJson(profile, prettyPrint: true));
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(tmp, path);
+                // File.Replace swaps in one step, so there is never a moment with no profile on disk.
+                if (File.Exists(path)) File.Replace(tmp, path, null);
+                else File.Move(tmp, path);
             }
             catch (Exception e)
             {

@@ -24,6 +24,13 @@ namespace PinballRpg.Runtime
 
         void Update()
         {
+            if (Time.timeScale == 0f)
+            {
+                // Paused: drop any charge so a release after resuming doesn't fire.
+                Charging = false;
+                ChargeSeconds = 0f;
+                return;
+            }
             if (Input.GetMouseButtonDown(0) && !(IsBlocked?.Invoke(Input.mousePosition) ?? false))
             {
                 Charging = true;
