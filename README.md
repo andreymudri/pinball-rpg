@@ -13,7 +13,7 @@ Android comes first.
    - **2c, feel and effects:** done. particles, damage numbers, skill cut-ins, and an effects stress test on the A31.
    - **2d, pipeline (this step):** a one-command Android build, and CI running the tests.
 3. **Gacha and roster:** banners, rates, pity, earned currency, collection, and 6 to 9 original characters.
-4. **v1:** a written v1 checklist, a performance target, save/load, and a bug-fixing pass.
+4. **v1:** a written [v1 checklist](docs/v1-checklist.md), a performance target, save/load, and a bug-fixing pass.
 
 The rules are in [docs/combat-design.md](docs/combat-design.md). Art slots and how to drop in real art: [docs/art-spec.md](docs/art-spec.md). Design decisions so far: a fight is lost when party HP hits 0 **or** the time limit runs out.
 There are no elements or damage types in v1.
