@@ -12,6 +12,8 @@ namespace PinballRpg.Runtime
         public FxSystem Fx;
         public PerfMonitor Perf;
         public bool ShowDevStats = true;
+        /// Extra line on the result screen (rewards).
+        public string ResultExtra;
 
         float GuiScale => Screen.width / PxSpace.FieldWidth;
         float GuiHeight => Screen.height / GuiScale;
@@ -181,7 +183,9 @@ namespace PinballRpg.Runtime
                 GUI.Label(new Rect(0, gh / 2 - 120, PxSpace.FieldWidth, 80), text, title);
                 GUI.Label(new Rect(0, gh / 2 - 40, PxSpace.FieldWidth, 30),
                     $"time {d.Clock.Elapsed:0.0}s   best combo {d.Combo.Best}", center);
-                if (GUI.Button(new Rect(PxSpace.FieldWidth / 2 - 120, gh / 2 + 10, 240, 80), "Retry", bigBtn))
+                if (!string.IsNullOrEmpty(ResultExtra))
+                    GUI.Label(new Rect(0, gh / 2 - 8, PxSpace.FieldWidth, 30), ResultExtra, center);
+                if (GUI.Button(new Rect(PxSpace.FieldWidth / 2 - 120, gh / 2 + 30, 240, 80), "Retry", bigBtn))
                     SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
             }
         }

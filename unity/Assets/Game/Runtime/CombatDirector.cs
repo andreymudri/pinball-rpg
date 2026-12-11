@@ -29,6 +29,8 @@ namespace PinballRpg.Runtime
         public PartyHealth Health { get; private set; }
         public CombatClock Clock { get; private set; }
         public CombatOutcome Outcome { get; private set; } = CombatOutcome.Ongoing;
+        /// Raised once when the fight ends.
+        public event System.Action<CombatOutcome> Finished;
 
         public int WaveIndex { get; private set; }
         public int WaveCount => Setup.stage.waves.Count;
@@ -49,7 +51,8 @@ namespace PinballRpg.Runtime
         PhysicsTuning t;
         float baseDamage, stressTimer, nextWaveTimer = -1f;
 
-        public void Begin(CombatSetup setup)
+        /// `limitBreakOf` (optional) returns a character's limit-break level for stat bonuses.
+        public void Begin(CombatSetup setup, System.Func<CharacterDef, int> limitBreakOf = null)
         {
             Setup = setup;
             t = setup.tuning;
@@ -69,8 +72,9 @@ namespace PinballRpg.Runtime
 
             var members = setup.party.Where(c => c != null).ToList();
             foreach (var c in members) Party.Add(new PartyMember { Def = c, Gauge = new SkillGauge(c.skillGaugeNeed) });
-            Health = new PartyHealth(Mathf.Max(1, members.Sum(c => c.maxHp)));
-            baseDamage = members.Count > 0 ? members.Average(c => c.attack) : 10f;
+            float Mult(CharacterDef c) => ProfileRules.StatMultiplier(limitBreakOf != null ? limitBreakOf(c) : 0);
+            Health = new PartyHealth(Mathf.Max(1, Mathf.RoundToInt(members.Sum(c => c.maxHp * Mult(c)))));
+            baseDamage = members.Count > 0 ? members.Average(c => c.attack * Mult(c)) : 10f;
             Clock = new CombatClock(setup.stage.timeLimitSeconds);
 
             SpawnWave(0);
@@ -193,6 +197,7 @@ namespace PinballRpg.Runtime
             if (Outcome != CombatOutcome.Ongoing)
             {
                 Ball.Frozen = true;
+                Finished?.Invoke(Outcome);
                 Debug.Log($"[combat] {Outcome} time={Clock.Elapsed:0.0}s hp={Health.Current}/{Health.Max} " +
                           $"best_combo={Combo.Best} interrupts={Interrupts} drains={Drains} tunnels={Tunnels}");
             }
