@@ -22,10 +22,16 @@ namespace PinballRpg.Data
         [Tooltip("Engine-independent fix that guarantees the flipper's surface speed on contact.")]
         public bool flipAssist = true;
 
-        public float powerChargeTime = 0.6f;
-        public float powerSpeed = 2600f;
-        public float powerMultiplier = 3f;
+        [Header("Power flip (hold to charge, release near a flipper)")]
+        [Tooltip("Seconds of holding needed for levels 1, 2 and 3.")]
+        public float[] powerLevelThresholds = { 0.35f, 0.7f, 1.1f };
+        [Tooltip("Launch speed (px/s) per level.")]
+        public float[] powerLevelSpeeds = { 2000f, 2600f, 3200f };
+        [Tooltip("Damage multiplier per level while powered.")]
+        public float[] powerLevelMultipliers = { 2f, 3f, 4f };
         public float powerDuration = 1f;
+        [Tooltip("Level 3 also hits every enemy for this much.")]
+        public float shockwaveDamage = 60f;
 
         public float bumperKick = 250f;
         public float enemyBounce = 0.9f;

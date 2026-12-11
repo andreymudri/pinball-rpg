@@ -12,11 +12,12 @@ namespace PinballRpg.Runtime
         public SkillGauge Gauge;
     }
 
-    /// Owns one fight: builds the field, runs waves, routes hits into the pure
-    /// combat rules, and decides victory or defeat (party HP or time).
+    /// Owns one fight: builds the field, runs waves and enemy patterns, routes
+    /// hits into the pure combat rules, and decides victory or defeat (HP or time).
     public class CombatDirector : MonoBehaviour
     {
         const float WaveDelay = 1f;
+        const int MaxEnemiesOnField = 6;
 
         public CombatSetup Setup { get; private set; }
         public BallController Ball { get; private set; }
@@ -32,9 +33,13 @@ namespace PinballRpg.Runtime
         public int WaveIndex { get; private set; }
         public int WaveCount => Setup.stage.waves.Count;
         public float PowerTimer { get; private set; }
+        public float PowerMultiplier { get; private set; } = 1f;
+        public int LastPowerLevel { get; private set; }
+        /// 1 right after the party takes damage, fading to 0 (for the HUD).
+        public float DamageFlash { get; private set; }
 
         // Dev stats
-        public int Hits, Drains, Tunnels, Kills;
+        public int Hits, Drains, Tunnels, Kills, Interrupts;
         public float MaxSpeedPx;
         public bool StressMode;
 
@@ -57,7 +62,7 @@ namespace PinballRpg.Runtime
             foreach (var f in Flippers) f.transform.SetParent(transform, true);
 
             PowerInput = gameObject.AddComponent<PowerFlipInput>();
-            PowerInput.ChargeTime = t.powerChargeTime;
+            PowerInput.Thresholds = t.powerLevelThresholds;
             PowerInput.Released += OnPowerFlip;
 
             var members = setup.party.Where(c => c != null).ToList();
@@ -70,6 +75,8 @@ namespace PinballRpg.Runtime
             RespawnBall();
         }
 
+        // ---- waves & enemies ------------------------------------------------
+
         void SpawnWave(int index)
         {
             WaveIndex = index;
@@ -78,14 +85,53 @@ namespace PinballRpg.Runtime
             enemyByCollider.Clear();
             if (index >= WaveCount) return;
             foreach (var spawn in Setup.stage.waves[index].spawns)
+                if (spawn.enemy != null) AddEnemy(spawn.enemy, spawn.positionPx);
+        }
+
+        void AddEnemy(EnemyDef def, Vector2 positionPx)
+        {
+            var e = EnemyUnit.Create(def, positionPx, t);
+            e.transform.SetParent(transform, true);
+            Enemies.Add(e);
+            enemyByCollider[e.Collider] = e;
+        }
+
+        void SummonMinions(EnemyDef def, int count)
+        {
+            if (def == null) return;
+            for (int i = 0; i < count && Enemies.Count(x => x.Alive) < MaxEnemiesOnField; i++)
             {
-                if (spawn.enemy == null) continue;
-                var e = EnemyUnit.Create(spawn.enemy, spawn.positionPx, t);
-                e.transform.SetParent(transform, true);
-                Enemies.Add(e);
-                enemyByCollider[e.Collider] = e;
+                // Try a few spots that don't overlap other enemies or the ball.
+                for (int attempt = 0; attempt < 12; attempt++)
+                {
+                    var pos = new Vector2(Random.Range(120f, 600f), Random.Range(260f, 700f));
+                    bool free = Enemies.All(x => !x.Alive || Vector2.Distance(x.PositionPx, pos) > x.Def.radiusPx + def.radiusPx + 40f)
+                                && Vector2.Distance(Ball.PositionPx, pos) > def.radiusPx + t.ballRadius + 40f;
+                    if (!free) continue;
+                    AddEnemy(def, pos);
+                    break;
+                }
             }
         }
+
+        void Perform(EnemyUnit source, EnemyAction action)
+        {
+            switch (action.Kind)
+            {
+                case EnemyActionKind.Attack:
+                    Health.Damage(Mathf.RoundToInt(action.Amount));
+                    DamageFlash = 1f;
+                    break;
+                case EnemyActionKind.Barrier:
+                    source.RaiseBarrier(action.Amount);
+                    break;
+                case EnemyActionKind.Summon:
+                    SummonMinions(source.Def.summon, Mathf.RoundToInt(action.Amount));
+                    break;
+            }
+        }
+
+        // ---- loop -------------------------------------------------------------
 
         void RespawnBall() =>
             Ball.Respawn(FieldLayout.BallSpawn, new Vector2(Random.Range(-300f, 300f), 0f));
@@ -95,6 +141,7 @@ namespace PinballRpg.Runtime
             if (Outcome != CombatOutcome.Ongoing) return;
             float dt = Time.fixedDeltaTime;
             PowerTimer = Mathf.Max(0f, PowerTimer - dt);
+            if (PowerTimer <= 0f) PowerMultiplier = 1f;
 
             Vector2 p = Ball.PositionPx;
             if (FieldLayout.IsOutside(p))
@@ -125,23 +172,32 @@ namespace PinballRpg.Runtime
         void Update()
         {
             MaxSpeedPx = Mathf.Max(MaxSpeedPx, Ball.VelocityPx.magnitude);
+            DamageFlash = Mathf.Max(0f, DamageFlash - Time.deltaTime * 3f);
             if (Outcome != CombatOutcome.Ongoing) return;
 
-            Clock.Tick(Time.deltaTime);
+            float dt = Time.deltaTime;
+            Clock.Tick(dt);
+            foreach (var e in Enemies.ToList())
+                if (e.Alive && e.Tick(dt, out var action)) Perform(e, action);
+
             if (nextWaveTimer >= 0f)
             {
-                nextWaveTimer -= Time.deltaTime;
+                nextWaveTimer -= dt;
                 if (nextWaveTimer < 0f) SpawnWave(WaveIndex + 1);
             }
 
-            bool cleared = WaveIndex >= WaveCount;
-            Outcome = OutcomeRules.Evaluate(cleared, Health, Clock);
+            Outcome = OutcomeRules.Evaluate(WaveIndex >= WaveCount, Health, Clock);
             if (Outcome != CombatOutcome.Ongoing)
             {
                 Ball.Frozen = true;
-                Debug.Log($"[combat] {Outcome} time={Clock.Elapsed:0.0}s hp={Health.Current}/{Health.Max} best_combo={Combo.Best} drains={Drains} tunnels={Tunnels}");
+                Debug.Log($"[combat] {Outcome} time={Clock.Elapsed:0.0}s hp={Health.Current}/{Health.Max} " +
+                          $"best_combo={Combo.Best} interrupts={Interrupts} drains={Drains} tunnels={Tunnels}");
             }
         }
+
+        // ---- hits, power flips, skills ---------------------------------------
+
+        bool Powered => PowerTimer > 0f;
 
         void OnBallHit(Collider2D other)
         {
@@ -149,9 +205,15 @@ namespace PinballRpg.Runtime
             if (!enemyByCollider.TryGetValue(other, out var e) || !e.Alive) return;
             Hits++;
             Combo.Hit();
-            float power = PowerTimer > 0f ? t.powerMultiplier : 1f;
-            DamageEnemy(e, CombatMath.HitDamage(baseDamage, Combo.Count, power));
             foreach (var m in Party) m.Gauge.Add(1f);
+
+            if (Powered)
+            {
+                if (e.Runner.Interrupt()) Interrupts++;
+                if (e.BarrierUp) e.BreakBarrier();
+            }
+            int dmg = CombatMath.HitDamage(baseDamage, Combo.Count, PowerMultiplier);
+            DamageEnemy(e, EnemyRules.DamageThroughBarrier(dmg, e.BarrierUp, Powered));
             Ball.Kick(Ball.PositionPx - e.PositionPx, t.bumperKick);
         }
 
@@ -162,7 +224,7 @@ namespace PinballRpg.Runtime
             if (nextWaveTimer < 0f && Enemies.All(x => !x.Alive)) nextWaveTimer = WaveDelay;
         }
 
-        void OnPowerFlip()
+        void OnPowerFlip(int level)
         {
             if (Outcome != CombatOutcome.Ongoing) return;
             Vector2 bp = Ball.PositionPx;
@@ -173,8 +235,16 @@ namespace PinballRpg.Runtime
                 inReach |= f.InReach(bp);
             }
             if (!inReach) return;
-            Ball.VelocityPx = new Vector2(Random.Range(-0.25f, 0.25f), -1f).normalized * t.powerSpeed;
+
+            int i = Mathf.Clamp(level, 1, t.powerLevelSpeeds.Length) - 1;
+            Ball.VelocityPx = new Vector2(Random.Range(-0.25f, 0.25f), -1f).normalized * t.powerLevelSpeeds[i];
+            PowerMultiplier = Mathf.Max(PowerMultiplier, t.powerLevelMultipliers[Mathf.Min(i, t.powerLevelMultipliers.Length - 1)]);
             PowerTimer = Mathf.Max(PowerTimer, t.powerDuration);
+            LastPowerLevel = level;
+
+            if (level >= t.powerLevelThresholds.Length)
+                foreach (var e in Enemies.ToList())
+                    if (e.Alive) DamageEnemy(e, EnemyRules.DamageThroughBarrier(Mathf.RoundToInt(t.shockwaveDamage), e.BarrierUp, true));
         }
 
         public bool TryUseSkill(int index)
@@ -186,10 +256,12 @@ namespace PinballRpg.Runtime
             switch (skill.kind)
             {
                 case SkillKind.DamageAllEnemies:
+                    // Skills ignore barriers: they are the answer to a shielded boss.
                     foreach (var e in Enemies.ToList()) if (e.Alive) DamageEnemy(e, Mathf.RoundToInt(skill.amount));
                     break;
                 case SkillKind.PowerBoost:
                     PowerTimer = Mathf.Max(PowerTimer, skill.duration);
+                    PowerMultiplier = Mathf.Max(PowerMultiplier, t.powerLevelMultipliers[t.powerLevelMultipliers.Length - 1]);
                     break;
                 case SkillKind.HealParty:
                     Health.Heal(Mathf.RoundToInt(skill.amount));
