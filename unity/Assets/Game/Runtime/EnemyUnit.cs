@@ -1,9 +1,12 @@
+using System.Linq;
+using PinballRpg.Core;
 using PinballRpg.Data;
 using UnityEngine;
 
 namespace PinballRpg.Runtime
 {
-    /// An enemy on the field: a static bumper with HP.
+    /// An enemy on the field: a static bumper with HP and an action pattern.
+    /// The director ticks it, so everything pauses when the fight ends.
     public class EnemyUnit : MonoBehaviour
     {
         public EnemyDef Def { get; private set; }
@@ -11,9 +14,14 @@ namespace PinballRpg.Runtime
         public bool Alive => Hp > 0;
         public Vector2 PositionPx { get; private set; }
         public Collider2D Collider { get; private set; }
+        public EnemyActionRunner Runner { get; private set; }
+        public float BarrierTimer { get; private set; }
+        public bool BarrierUp => BarrierTimer > 0f;
+        public bool Enraged => EnemyRules.IsEnraged(Hp, Def.maxHp, Def.enrageBelowHpFraction);
 
         SpriteRenderer sr;
-        float flash;
+        GameObject barrierVis;
+        float flash, pulse;
 
         public static EnemyUnit Create(EnemyDef def, Vector2 positionPx, PhysicsTuning t)
         {
@@ -23,13 +31,46 @@ namespace PinballRpg.Runtime
             var col = go.AddComponent<CircleCollider2D>();
             col.radius = 0.5f;
             col.sharedMaterial = new PhysicsMaterial2D { bounciness = t.enemyBounce, friction = 0f };
+
             var e = go.AddComponent<EnemyUnit>();
             e.Def = def;
             e.Hp = def.maxHp;
             e.PositionPx = positionPx;
             e.Collider = col;
             e.sr = go.GetComponent<SpriteRenderer>();
+            e.Runner = new EnemyActionRunner(def.pattern.Select(a => a.ToCore()).ToList(), def.firstActionDelay);
+
+            e.barrierVis = SpriteFactory.Make("Barrier", SpriteFactory.Circle, new Color(0.4f, 0.85f, 1f, 0.35f), 1);
+            e.barrierVis.transform.SetParent(go.transform, false);
+            e.barrierVis.transform.localScale = Vector3.one * 1.3f;
+            e.barrierVis.SetActive(false);
             return e;
+        }
+
+        /// Advances the pattern. Returns true with the action when one fires.
+        public bool Tick(float dt, out EnemyAction fired)
+        {
+            fired = default;
+            if (!Alive) return false;
+            if (BarrierTimer > 0f)
+            {
+                BarrierTimer = Mathf.Max(0f, BarrierTimer - dt);
+                barrierVis.SetActive(BarrierUp);
+            }
+            Runner.SpeedMultiplier = Enraged ? Def.enrageSpeedMultiplier : 1f;
+            return Runner.Tick(dt, out fired);
+        }
+
+        public void RaiseBarrier(float seconds)
+        {
+            BarrierTimer = Mathf.Max(BarrierTimer, seconds);
+            barrierVis.SetActive(true);
+        }
+
+        public void BreakBarrier()
+        {
+            BarrierTimer = 0f;
+            barrierVis.SetActive(false);
         }
 
         /// Returns true if this hit killed it.
@@ -46,7 +87,14 @@ namespace PinballRpg.Runtime
         void Update()
         {
             flash = Mathf.Max(0f, flash - Time.deltaTime);
-            sr.color = flash > 0f ? Color.white : Def.color;
+            Color baseColor = Enraged ? Color.Lerp(Def.color, Color.red, 0.5f) : Def.color;
+            if (Runner.IsWindingUp)
+            {
+                // Telegraph: pulse brighter, faster as the wind-up runs out.
+                pulse += Time.deltaTime * Mathf.Lerp(18f, 6f, Mathf.Clamp01(Runner.Timer));
+                baseColor = Color.Lerp(baseColor, new Color(1f, 0.95f, 0.5f), 0.5f + 0.5f * Mathf.Sin(pulse));
+            }
+            sr.color = flash > 0f ? Color.white : baseColor;
         }
     }
 }
