@@ -17,17 +17,64 @@ namespace PinballRpg.Data
             setup.name = "DefaultCombatSetup";
             setup.tuning = ScriptableObject.CreateInstance<PhysicsTuning>();
             setup.tuning.name = "DefaultPhysicsTuning";
-            setup.party = new[]
-            {
-                Character("vanguard", "Vanguard", new Color(0.3f, 0.55f, 0.95f), 400, 8f, 12f,
-                    new SkillDef { displayName = "Rally", kind = SkillKind.HealParty, amount = 150f }),
-                Character("arcanist", "Arcanist", new Color(0.65f, 0.4f, 0.9f), 250, 14f, 20f,
-                    new SkillDef { displayName = "Starfall", kind = SkillKind.DamageAllEnemies, amount = 90f }),
-                Character("ranger", "Ranger", new Color(0.35f, 0.8f, 0.45f), 300, 10f, 30f,
-                    new SkillDef { displayName = "Overdrive", kind = SkillKind.PowerBoost, duration = 3f }),
-            };
+            setup.roster = Roster();
+            setup.party = new[] { setup.roster.Find("vanguard"), setup.roster.Find("arcanist"), setup.roster.Find("ranger") };
+            setup.banner = Banner(setup.roster);
             setup.stage = Stage(out enemies);
             return setup;
+        }
+
+        static SkillDef Heal(string name, float amount) => new SkillDef { displayName = name, kind = SkillKind.HealParty, amount = amount };
+        static SkillDef Blast(string name, float amount) => new SkillDef { displayName = name, kind = SkillKind.DamageAllEnemies, amount = amount };
+        static SkillDef Boost(string name, float seconds) => new SkillDef { displayName = name, kind = SkillKind.PowerBoost, duration = seconds };
+
+        /// The original v1 roster: three 3-star starters, three 4-stars, three 5-stars.
+        public static RosterDef Roster()
+        {
+            var r = ScriptableObject.CreateInstance<RosterDef>();
+            r.name = "Roster";
+            r.characters = new List<CharacterDef>
+            {
+                Styled(Character("vanguard", "Vanguard", new Color(0.3f, 0.55f, 0.95f), 400, 8f, 12f, Heal("Rally", 150f), 3),
+                    "Shieldbearer", PortraitShape.Shield, "A town guard who volunteered for the arena because nobody else would."),
+                Styled(Character("arcanist", "Arcanist", new Color(0.65f, 0.4f, 0.9f), 250, 14f, 20f, Blast("Starfall", 90f), 3),
+                    "Spark mage", PortraitShape.Star, "Studies how the ball's momentum can be turned into raw light."),
+                Styled(Character("ranger", "Ranger", new Color(0.35f, 0.8f, 0.45f), 300, 10f, 30f, Boost("Overdrive", 3f), 3),
+                    "Scout", PortraitShape.Triangle, "Reads every rebound before it happens."),
+
+                Styled(Character("sorrel", "Sorrel", new Color(0.95f, 0.6f, 0.3f), 480, 10f, 16f, Heal("Ember Mend", 240f), 4),
+                    "Field medic", PortraitShape.Circle, "Carries a lantern that warms wounds closed."),
+                Styled(Character("kestrel", "Kestrel", new Color(0.4f, 0.75f, 0.9f), 330, 13f, 24f, Boost("Tailwind", 4.5f), 4),
+                    "Skyrunner", PortraitShape.Diamond, "Rides the updraft off every flipper."),
+                Styled(Character("quillon", "Quillon", new Color(0.85f, 0.85f, 0.5f), 300, 16f, 22f, Blast("Ink Barrage", 150f), 4),
+                    "Archivist", PortraitShape.Hexagon, "Writes down every enemy's weakness, then throws the pages."),
+
+                Styled(Character("halcyon", "Halcyon", new Color(0.3f, 0.85f, 0.8f), 420, 20f, 26f, Blast("Tidebreak", 260f), 5),
+                    "Stormcaller", PortraitShape.Hexagon, "Calm until the combo counter passes fifty."),
+                Styled(Character("corvina", "Corvina", new Color(0.55f, 0.3f, 0.6f), 380, 18f, 28f, Boost("Night Surge", 6f), 5),
+                    "Duskblade", PortraitShape.Diamond, "Strikes hardest when the ball is moving fastest."),
+                Styled(Character("aurel", "Aurel", new Color(1f, 0.82f, 0.35f), 560, 15f, 22f, Heal("Dawn Vow", 420f), 5),
+                    "Sunward knight", PortraitShape.Shield, "Has never let a party fall while standing."),
+            };
+            return r;
+        }
+
+        static CharacterDef Styled(CharacterDef c, string role, PortraitShape shape, string bio)
+        {
+            c.role = role;
+            c.shape = shape;
+            c.bio = bio;
+            return c;
+        }
+
+        public static BannerDef Banner(RosterDef roster)
+        {
+            var b = ScriptableObject.CreateInstance<BannerDef>();
+            b.name = "LaunchBanner";
+            b.id = "launch";
+            b.displayName = "Launch Banner: Halcyon";
+            b.featured = new List<CharacterDef> { roster.Find("halcyon") };
+            return b;
         }
 
         public static CharacterDef Character(string id, string name, Color color, int hp, float attack, float need, SkillDef skill, int stars = 3)
