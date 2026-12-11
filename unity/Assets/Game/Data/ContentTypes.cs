@@ -13,6 +13,9 @@ namespace PinballRpg.Data
 {
     public enum SkillKind { DamageAllEnemies, PowerBoost, HealParty }
 
+    /// Placeholder portrait silhouettes (until real art fills CharacterDef.portrait).
+    public enum PortraitShape { Circle, Diamond, Triangle, Hexagon, Star, Shield }
+
     [Serializable]
     public class SkillDef
     {
