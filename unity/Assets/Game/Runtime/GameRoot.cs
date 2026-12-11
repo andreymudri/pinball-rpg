@@ -1,3 +1,5 @@
+using System.Linq;
+using PinballRpg.Core;
 using PinballRpg.Data;
 using UnityEngine;
 
@@ -11,6 +13,8 @@ namespace PinballRpg.Runtime
         [SerializeField] CombatSetup setup;
 
         CombatDirector director;
+        CombatHud hud;
+        ProfileData profile;
         Camera cam;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -33,20 +37,37 @@ namespace PinballRpg.Runtime
                 setup = DefaultContent.Create();
             }
 
+            profile = ProfileStore.LoadOrCreate(() =>
+                ProfileRules.NewProfile(setup.party.Where(c => c != null).Select(c => (c.id, c.stars))));
+
             SetupCamera();
             director = new GameObject("Combat").AddComponent<CombatDirector>();
-            director.Begin(setup);
+            director.Begin(setup, c => ProfileRules.Find(profile, c.id)?.limitBreak ?? 0);
+            director.Finished += OnFightFinished;
             var fx = director.gameObject.AddComponent<FxSystem>();
             fx.Init(cam);
             director.Fx = fx;
             var perf = director.gameObject.AddComponent<PerfMonitor>();
             perf.Fx = fx;
             perf.Director = director;
-            var hud = director.gameObject.AddComponent<CombatHud>();
+            hud = director.gameObject.AddComponent<CombatHud>();
             hud.Director = director;
             hud.Fx = fx;
             hud.Perf = perf;
             director.PowerInput.IsBlocked = hud.IsOverHud;
+        }
+
+        void OnFightFinished(CombatOutcome outcome)
+        {
+            string stageId = setup.stage.id;
+            bool firstClear = outcome == CombatOutcome.Victory && !profile.clearedStages.Contains(stageId);
+            float hpFraction = (float)director.Health.Current / director.Health.Max;
+            int reward = RewardRules.ForFight(outcome, firstClear, hpFraction);
+            ProfileRules.Earn(profile, reward);
+            if (firstClear) profile.clearedStages.Add(stageId);
+            ProfileStore.Save(profile);
+            hud.ResultExtra = $"+{reward} glimmer{(firstClear ? " (first clear!)" : "")}   total {profile.glimmer}";
+            Debug.Log($"[profile] reward={reward} first_clear={firstClear} glimmer={profile.glimmer}");
         }
 
         static bool IsValid(CombatSetup s, out string why)

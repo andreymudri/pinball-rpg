@@ -37,6 +37,13 @@ namespace PinballRpg.EditorTools
             Debug.Log($"[PinballRpg] Default content saved under {ContentDir} and {SetupPath}.");
         }
 
+        [MenuItem("PinballRpg/Reset Profile (delete save)")]
+        static void ResetProfile()
+        {
+            PinballRpg.Runtime.ProfileStore.Delete();
+            Debug.Log("[PinballRpg] Profile deleted; a new one is created on next Play.");
+        }
+
         static void EnsureFolder(string parent, string name)
         {
             if (!AssetDatabase.IsValidFolder($"{parent}/{name}")) AssetDatabase.CreateFolder(parent, name);
