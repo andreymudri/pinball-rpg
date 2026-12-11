@@ -8,6 +8,7 @@ namespace PinballRpg.Data
         public string id = "character";
         public string displayName = "Character";
         public Color color = Color.white;
+        [Range(3, 5)] public int stars = 3;
         [Min(1)] public int maxHp = 300;
         [Tooltip("Base damage this character adds to every ball hit (averaged over the party).")]
         [Min(0)] public float attack = 10f;
