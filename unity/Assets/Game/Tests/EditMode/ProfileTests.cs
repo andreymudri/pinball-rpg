@@ -94,3 +94,65 @@ namespace PinballRpg.Tests
         }
     }
 }
+
+namespace PinballRpg.Tests
+{
+    using System.Collections.Generic;
+    using System.Linq;
+    using NUnit.Framework;
+    using PinballRpg.Core;
+
+    public class SummonRulesTests
+    {
+        static readonly Dictionary<int, IReadOnlyList<string>> Pools = new Dictionary<int, IReadOnlyList<string>>
+        {
+            { 3, new[] { "c1", "c2" } }, { 4, new[] { "r1" } }, { 5, new[] { "s1", "s2" } },
+        };
+
+        static ProfileData Rich() => ProfileRules.NewProfile(new[] { ("c1", 3) }, startingGlimmer: 10000);
+
+        [Test]
+        public void TenPull_CostsMultiPriceAndAddsTenOutcomes()
+        {
+            var p = Rich();
+            var r = SummonRules.Summon(p, "b", BannerRules.Standard(), s => Pools[s], new[] { "s1" }, new SystemRandom(7), 10);
+            Assert.That(r.Count, Is.EqualTo(10));
+            Assert.That(p.glimmer, Is.EqualTo(10000 - ProfileRules.MultiPullCost + r.Where(o => o.Kind == PullOutcomeKind.ConvertedToGlimmer).Sum(o => o.Value)));
+            Assert.That(ProfileRules.PityFor(p, "b").totalPulls, Is.EqualTo(10));
+        }
+
+        [Test]
+        public void NotEnoughGlimmer_ChangesNothing()
+        {
+            var p = ProfileRules.NewProfile(new[] { ("c1", 3) }, startingGlimmer: 100);
+            Assert.That(SummonRules.Summon(p, "b", BannerRules.Standard(), s => Pools[s], null, new SystemRandom(1), 1), Is.Null);
+            Assert.That(p.glimmer, Is.EqualTo(100));
+            Assert.That(p.pity, Is.Empty);
+        }
+
+        [Test]
+        public void PityPersistsAcrossSummons()
+        {
+            var p = Rich();
+            var lowRolls = new ScriptedRandom(0.0);   // always 3 stars unless pity or the 10-pull floor kicks in
+            for (int i = 0; i < 79; i++)
+            {
+                p.glimmer = 10000;
+                Assert.That(SummonRules.Summon(p, "b", BannerRules.Standard(), s => Pools[s], null, lowRolls, 1)[0].Stars, Is.EqualTo(3));
+            }
+            p.glimmer = 10000;
+            var last = SummonRules.Summon(p, "b", BannerRules.Standard(), s => Pools[s], null, lowRolls, 1);
+            Assert.That(last[0].Stars, Is.EqualTo(5));
+            Assert.That(ProfileRules.PityFor(p, "b").pullsSinceTop, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void EmptyPool_Refuses()
+        {
+            var p = Rich();
+            var r = SummonRules.Summon(p, "b", BannerRules.Standard(), s => s == 4 ? new string[0] : Pools[s], null, new SystemRandom(1), 1);
+            Assert.That(r, Is.Null);
+            Assert.That(p.glimmer, Is.EqualTo(10000));
+        }
+    }
+}
