@@ -10,8 +10,8 @@ Android comes first.
 2. **Combat vertical slice** (current):
    - **2a, structure:** done. Pure combat rules with tests, data files, and the speed cap.
    - **2b, combat loop:** done. power flip levels, enemy attacks against party HP, and a boss with patterns.
-   - **2c, feel and effects (this step):** particles, damage numbers, skill cut-ins, and an effects stress test on the A31.
-   - **2d, pipeline:** a one-command Android build, and CI running the tests.
+   - **2c, feel and effects:** done. particles, damage numbers, skill cut-ins, and an effects stress test on the A31.
+   - **2d, pipeline (this step):** a one-command Android build, and CI running the tests.
 3. **Gacha and roster:** banners, rates, pity, earned currency, collection, and 6 to 9 original characters.
 4. **v1:** a written v1 checklist, a performance target, save/load, and a bug-fixing pass.
 
@@ -39,9 +39,12 @@ All gameplay values are in field pixels (720x1280, y down). `PxSpace` converts t
    Edit those assets to tune the game without touching code.
 4. Tests: install **Test Framework** from the Package Manager if your project doesn't already have it, then go to
    **Window > General > Test Runner > EditMode > Run All**.
-5. Android: in **File > Build Profiles**, switch to Android, add your scene, and **Build And Run**.
-   Or from the command line: `Unity -batchmode -projectPath unity -executeMethod ProtoBuild.Android -quit`
-   builds `build/unity/pinball-proto-unity.apk` from `Assets/Prototype/Main.unity`.
+5. Android: **PinballRpg > Build Android APK** (or the development variant, which lets the Profiler attach), or from a terminal:
+   - Windows: `.\scripts\build-android.ps1` (add `-Dev` for a development build)
+   - macOS/Linux: `UNITY=/path/to/Unity scripts/build-android.sh [--dev]`
+
+   Either one writes `build/android/pinball-rpg.apk` (arm64, IL2CPP) and prints the `adb install` command.
+   The old bake-off build is still available: `-executeMethod ProtoBuild.Android`.
 
 Input uses the legacy Input Manager. If Player Settings > Active Input Handling is set to "Input System Package (New)"
 only, set it to **Both**.
@@ -54,3 +57,14 @@ only, set it to **Both**.
 2. Play for 3 minutes, using skills and level 3 power flips.
 3. Read `min` on the HUD, or `session_min` in the `[perf]` log lines. **Target: never below 50 FPS.**
    If it dips, note the `particles` count at the time.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every PR and on pushes to `main`:
+
+- **Core rules tests (.NET):** compiles `Assets/Game/Core` and the EditMode tests with plain .NET (`tools/core-tests`)
+  and runs them. It needs no Unity licence. Run it locally with `dotnet test tools/core-tests`.
+- **Unity EditMode tests:** run through GameCI only when the repo has a `UNITY_LICENSE` secret (plus `UNITY_EMAIL`
+  and `UNITY_PASSWORD`). Otherwise the job is skipped with a notice. To enable it, follow GameCI's activation guide for a
+  Personal licence, then add the three values under **Settings > Secrets and variables > Actions**.
+
