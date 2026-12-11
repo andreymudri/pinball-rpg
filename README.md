@@ -6,7 +6,7 @@ Android comes first.
 
 ## Roadmap
 
-1. **Pick the engine:** done. Unity 6, see [ADR 0001](docs/decisions/0001-engine-choice.md).
+1. **Pick the engine:** done. Unity 6, see [ADR 0001](docs/decisions/0001-engine-choice.md) and [the bake-off spec](docs/prototype-spec.md). The Godot prototype is still in git history.
 2. **Combat vertical slice** (current):
    - **2a, structure (this step):** pure combat rules with tests, data files, and the speed cap.
    - **2b, combat loop:** power flip levels, enemy attacks against party HP, and a boss with patterns.
@@ -40,6 +40,8 @@ All gameplay values are in field pixels (720x1280, y down). `PxSpace` converts t
 4. Tests: install **Test Framework** from the Package Manager if your project doesn't already have it, then go to
    **Window > General > Test Runner > EditMode > Run All**.
 5. Android: in **File > Build Profiles**, switch to Android, add your scene, and **Build And Run**.
+   Or from the command line: `Unity -batchmode -projectPath unity -executeMethod ProtoBuild.Android -quit`
+   builds `build/unity/pinball-proto-unity.apk` from `Assets/Prototype/Main.unity`.
 
 Input uses the legacy Input Manager. If Player Settings > Active Input Handling is set to "Input System Package (New)"
 only, set it to **Both**.
