@@ -1,6 +1,4 @@
-# Godot
-godot/.godot/
-godot/export_presets.cfg
+# Android build output
 *.apk
 *.aab
 
@@ -16,6 +14,10 @@ unity/*.csproj
 unity/*.sln
 unity/.vs/
 unity/.idea/
+unity/.utmp/
+
+# Local build output
+build/
 
 # OS
 .DS_Store
