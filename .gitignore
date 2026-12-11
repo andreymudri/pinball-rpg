@@ -1,6 +1,4 @@
-# Godot
-godot/.godot/
-godot/export_presets.cfg
+# Android build output
 *.apk
 *.aab
 
