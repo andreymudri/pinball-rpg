@@ -8,6 +8,7 @@ edit-mode tests. Numbers live in data assets (`PhysicsTuning`, `CharacterDef`, `
 - **Win:** clear every wave of the stage.
 - **Lose:** party HP reaches 0, **or** the stage timer (default 3:00) runs out.
 - Clearing the last wave on the same frame the timer ends counts as a win. Running out of HP beats running out of time.
+- **Pause:** the II button, or the app going to the background (home button, screen off, a call), pauses the fight: the timer, physics and enemies stop until Resume. A charge in progress is dropped. Give up returns Home with no reward.
 
 ## Party
 

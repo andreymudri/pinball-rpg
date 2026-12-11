@@ -32,6 +32,33 @@ namespace PinballRpg.Runtime
         /// Raised once when the fight ends.
         public event System.Action<CombatOutcome> Finished;
 
+        /// True while the fight is paused (pause button or the app going to the background).
+        /// Pausing sets Time.timeScale to 0, so physics, timers and effects all stop.
+        public bool Paused { get; private set; }
+
+        public void SetPaused(bool paused)
+        {
+            if (paused && Outcome != CombatOutcome.Ongoing) return;
+            Paused = paused;
+            Time.timeScale = paused ? 0f : 1f;
+        }
+
+        // Home button, screen off or a call: stop the clock until the player taps Resume.
+        void OnApplicationPause(bool pausing)
+        {
+            if (pausing) SetPaused(true);
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused && !Application.isEditor) SetPaused(true);
+        }
+
+        void OnDestroy()
+        {
+            if (Paused) Time.timeScale = 1f;
+        }
+
         public int WaveIndex { get; private set; }
         public int WaveCount => Setup.stage.waves.Count;
         public float PowerTimer { get; private set; }
