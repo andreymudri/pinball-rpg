@@ -1,0 +1,45 @@
+using PinballRpg.Data;
+using UnityEditor;
+using UnityEngine;
+
+namespace PinballRpg.EditorTools
+{
+    /// PinballRpg > Create Default Content: saves the built-in characters, enemies,
+    /// stage and tuning as editable assets. GameRoot loads Resources/CombatSetup automatically.
+    public static class DefaultContentMenu
+    {
+        const string ContentDir = "Assets/Game/Content";
+        const string SetupPath = "Assets/Game/Resources/CombatSetup.asset";
+
+        [MenuItem("PinballRpg/Create Default Content")]
+        static void Create()
+        {
+            if (AssetDatabase.LoadAssetAtPath<CombatSetup>(SetupPath) != null)
+            {
+                Debug.LogWarning($"[PinballRpg] {SetupPath} already exists; not overwriting it. Delete it first to regenerate.");
+                return;
+            }
+
+            EnsureFolder("Assets/Game", "Content");
+            EnsureFolder(ContentDir, "Characters");
+            EnsureFolder(ContentDir, "Enemies");
+            EnsureFolder("Assets/Game", "Resources");
+
+            var setup = DefaultContent.Create(out var enemies);
+            foreach (var e in enemies) AssetDatabase.CreateAsset(e, $"{ContentDir}/Enemies/{e.name}.asset");
+            AssetDatabase.CreateAsset(setup.stage, $"{ContentDir}/{setup.stage.name}.asset");
+            foreach (var c in setup.party) AssetDatabase.CreateAsset(c, $"{ContentDir}/Characters/{c.name}.asset");
+            setup.tuning.name = "PhysicsTuning";
+            AssetDatabase.CreateAsset(setup.tuning, $"{ContentDir}/PhysicsTuning.asset");
+            AssetDatabase.CreateAsset(setup, SetupPath);
+            AssetDatabase.SaveAssets();
+            Selection.activeObject = setup;
+            Debug.Log($"[PinballRpg] Default content saved under {ContentDir} and {SetupPath}.");
+        }
+
+        static void EnsureFolder(string parent, string name)
+        {
+            if (!AssetDatabase.IsValidFolder($"{parent}/{name}")) AssetDatabase.CreateFolder(parent, name);
+        }
+    }
+}
