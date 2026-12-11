@@ -1,6 +1,6 @@
 # 0001: Engine choice
 
-- **Status:** proposed: Unity 6. Waiting on Andrey's confirmation.
+- **Status:** decided: Unity 6 (Andrey, 2026-12-11).
 - **Date:** 2026-12-11
 
 ## Context
@@ -49,7 +49,7 @@ so the real game needs a speed cap whichever engine is chosen.
 
 ## Decision
 
-Proposed: **Unity 6**. Godot tunneled on the real phone even with cast-shape CCD, and fixing that means
+**Unity 6.** Godot tunneled on the real phone even with cast-shape CCD, and fixing that means
 swapping in a third-party physics add-on. Unity's Box2D-based 2D physics with Continuous detection held at
 similar speeds. Unity also brings mature particle tooling, on-device profiling and the strongest portfolio
 signal. What we give up: slower builds, no testing on the PC emulator, and a larger APK.
