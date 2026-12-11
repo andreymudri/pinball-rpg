@@ -34,6 +34,7 @@ All gameplay values are in field pixels (720x1280, y down). `PxSpace` converts t
 
 1. Open the `unity/` folder in Unity Hub with Unity 6.
 2. Open any scene (an empty one is fine) and press **Play**. `GameRoot` spawns itself and uses the built-in content.
+   You start on **Home** (Battle), with **Summon**, **Collection** and **Party** tabs. A new profile has the 3 starters and 3000 glimmer.
 3. Optional: **PinballRpg > Create Default Content** saves the characters, enemies, stage and tuning as assets
    under `Assets/Game/Content`, plus `Assets/Game/Resources/CombatSetup.asset`, which then loads automatically.
    Edit those assets to tune the game without touching code.

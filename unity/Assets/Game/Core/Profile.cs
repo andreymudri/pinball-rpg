@@ -159,3 +159,39 @@ namespace PinballRpg.Core
         }
     }
 }
+
+namespace PinballRpg.Core
+{
+    /// Spending glimmer on a banner: cost, pulls with the banner's saved pity, and adding units.
+    public static class SummonRules
+    {
+        public static int CostFor(int count) =>
+            count == ProfileRules.MultiPullSize ? ProfileRules.MultiPullCost : count * ProfileRules.SinglePullCost;
+
+        /// Returns null (and changes nothing) when the player can't afford it or a pool is empty.
+        public static List<PullOutcome> Summon(ProfileData profile, string bannerId, BannerRules rules,
+            Func<int, IReadOnlyList<string>> poolForStars, IReadOnlyList<string> featuredIds, IRandom rng, int count)
+        {
+            if (count <= 0) return null;
+            foreach (int star in rules.Stars)
+            {
+                var pool = poolForStars(star);
+                if (pool == null || pool.Count == 0) return null;
+            }
+            if (!ProfileRules.TrySpend(profile, CostFor(count))) return null;
+
+            var saved = ProfileRules.PityFor(profile, bannerId);
+            var pity = new PityState { PullsSinceTop = saved.pullsSinceTop, TotalPulls = saved.totalPulls };
+            var outcomes = new List<PullOutcome>(count);
+            foreach (var pull in GachaRules.PullMany(rules, pity, rng, count))
+            {
+                bool topFeatured = pull.Star == rules.TopStar && featuredIds != null && featuredIds.Count > 0;
+                string id = GachaRules.PickUnit(pull, poolForStars(pull.Star), topFeatured ? featuredIds : null, rng);
+                outcomes.Add(ProfileRules.AddPulledUnit(profile, id, pull.Star));
+            }
+            saved.pullsSinceTop = pity.PullsSinceTop;
+            saved.totalPulls = pity.TotalPulls;
+            return outcomes;
+        }
+    }
+}
