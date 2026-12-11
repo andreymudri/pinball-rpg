@@ -8,14 +8,14 @@ Android comes first.
 
 1. **Pick the engine:** done. Unity 6, see [ADR 0001](docs/decisions/0001-engine-choice.md) and [the bake-off spec](docs/prototype-spec.md). The Godot prototype is still in git history.
 2. **Combat vertical slice** (current):
-   - **2a, structure (this step):** pure combat rules with tests, data files, and the speed cap.
-   - **2b, combat loop:** power flip levels, enemy attacks against party HP, and a boss with patterns.
+   - **2a, structure:** done. Pure combat rules with tests, data files, and the speed cap.
+   - **2b, combat loop (this step):** power flip levels, enemy attacks against party HP, and a boss with patterns.
    - **2c, feel and effects:** particles, damage numbers, skill cut-ins, and an effects stress test on the A31.
    - **2d, pipeline:** a one-command Android build, and CI running the tests.
 3. **Gacha and roster:** banners, rates, pity, earned currency, collection, and 6 to 9 original characters.
 4. **v1:** a written v1 checklist, a performance target, save/load, and a bug-fixing pass.
 
-Design decisions so far: a fight is lost when party HP hits 0 **or** the time limit runs out.
+The rules are in [docs/combat-design.md](docs/combat-design.md). Design decisions so far: a fight is lost when party HP hits 0 **or** the time limit runs out.
 There are no elements or damage types in v1.
 
 ## Project layout (`unity/Assets/Game`)

@@ -58,14 +58,14 @@ namespace PinballRpg.Runtime
             GUI.DrawTexture(new Rect(40, 62, 440 * hpFrac, 14), SpriteFactory.White);
             GUI.color = prevColor;
             GUI.Label(new Rect(40, 78, 440, 24), $"HP {d.Health.Current}/{d.Health.Max}   combo {d.Combo.Count}" +
-                (d.PowerTimer > 0f ? "   POWER" : ""), small);
+                (d.PowerTimer > 0f ? $"   POWER x{d.PowerMultiplier:0}" : ""), small);
 
             // Dev stats and toggles
             if (ShowDevStats)
             {
                 GUI.Label(new Rect(40, 104, 470, 60),
                     $"FPS {fps:0}  speed {d.Ball.VelocityPx.magnitude:0} (max {d.MaxSpeedPx:0})\n" +
-                    $"hits {d.Hits}  best {d.Combo.Best}  drains {d.Drains}  TUNNELS {d.Tunnels}", small);
+                    $"hits {d.Hits}  best {d.Combo.Best}  interrupts {d.Interrupts}  drains {d.Drains}  TUNNELS {d.Tunnels}", small);
                 if (GUI.Button(new Rect(540, 30, 150, 50), $"Stress: {(d.StressMode ? "ON" : "off")}", smallBtn))
                     d.StressMode = !d.StressMode;
                 if (GUI.Button(new Rect(540, 90, 150, 50), $"Assist: {(d.AssistOn ? "ON" : "off")}", smallBtn))
@@ -82,13 +82,30 @@ namespace PinballRpg.Runtime
                     Vector3 sp = cam.WorldToScreenPoint(PxSpace.ToWorld(e.PositionPx));
                     var gp = new Vector2(sp.x / GuiScale, (Screen.height - sp.y) / GuiScale);
                     GUI.Label(new Rect(gp.x - 60, gp.y - 15, 120, 30), e.Hp.ToString(), center);
+                    string status = (e.Runner.IsWindingUp ? $"! {e.Runner.Timer:0.0}" : "")
+                                    + (e.BarrierUp ? " SHIELD" : "") + (e.Enraged ? " RAGE" : "");
+                    if (status.Length > 0)
+                    {
+                        GUI.color = e.Runner.IsWindingUp ? new Color(1f, 0.9f, 0.4f) : new Color(0.6f, 0.9f, 1f);
+                        GUI.Label(new Rect(gp.x - 90, gp.y + 12, 180, 28), status.Trim(), center);
+                        GUI.color = prevColor;
+                    }
                 }
             }
 
-            // Power charge bar
-            float charge = d.PowerInput.Charge;
-            GUI.color = charge >= 1f ? new Color(1f, 0.4f, 0.2f) : new Color(1f, 0.85f, 0.35f);
-            GUI.DrawTexture(new Rect(30, gh - 186, 660 * charge, 10), SpriteFactory.White);
+            // Power charge bar: fill plus a tick per level threshold
+            var input = d.PowerInput;
+            Color[] levelColors = { new Color(1f, 0.85f, 0.35f), new Color(1f, 0.6f, 0.25f), new Color(1f, 0.35f, 0.2f), new Color(1f, 0.2f, 0.6f) };
+            GUI.color = levelColors[Mathf.Clamp(input.Level, 0, levelColors.Length - 1)];
+            GUI.DrawTexture(new Rect(30, gh - 186, 660 * input.Fill, 10), SpriteFactory.White);
+            GUI.color = new Color(1, 1, 1, 0.6f);
+            var thresholds = input.Thresholds;
+            float full = thresholds.Length > 0 ? thresholds[thresholds.Length - 1] : 1f;
+            foreach (float th in thresholds)
+                GUI.DrawTexture(new Rect(30 + 660 * (th / full) - 1, gh - 190, 2, 18), SpriteFactory.White);
+            GUI.color = prevColor;
+            if (input.Level > 0)
+                GUI.Label(new Rect(30, gh - 214, 300, 26), $"POWER LV {input.Level}", label);
 
             // Skill buttons
             for (int i = 0; i < d.Party.Count; i++)
@@ -103,6 +120,14 @@ namespace PinballRpg.Runtime
             }
             GUI.enabled = true;
             GUI.color = prevColor;
+
+            // Party hit flash
+            if (d.DamageFlash > 0f)
+            {
+                GUI.color = new Color(1f, 0.1f, 0.1f, 0.35f * d.DamageFlash);
+                GUI.DrawTexture(new Rect(0, 0, PxSpace.FieldWidth, gh), SpriteFactory.White);
+                GUI.color = prevColor;
+            }
 
             // Result overlay
             if (d.Outcome != CombatOutcome.Ongoing)
