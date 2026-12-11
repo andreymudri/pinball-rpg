@@ -1,0 +1,22 @@
+# Godot
+godot/.godot/
+godot/export_presets.cfg
+*.apk
+*.aab
+
+# Unity
+unity/[Ll]ibrary/
+unity/[Tt]emp/
+unity/[Oo]bj/
+unity/[Bb]uild/
+unity/[Bb]uilds/
+unity/[Ll]ogs/
+unity/[Uu]ser[Ss]ettings/
+unity/*.csproj
+unity/*.sln
+unity/.vs/
+unity/.idea/
+
+# OS
+.DS_Store
+Thumbs.db
