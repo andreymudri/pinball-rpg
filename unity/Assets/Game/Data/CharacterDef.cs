@@ -7,8 +7,19 @@ namespace PinballRpg.Data
     {
         public string id = "character";
         public string displayName = "Character";
+        [Tooltip("Short role line shown in the collection, e.g. 'Shieldbearer'.")]
+        public string role = "Adventurer";
+        [TextArea(2, 4)] public string bio = "";
         public Color color = Color.white;
         [Range(3, 5)] public int stars = 3;
+
+        [Header("Art")]
+        [Tooltip("Silhouette used for the generated placeholder portrait.")]
+        public PortraitShape shape = PortraitShape.Circle;
+        [Tooltip("Art slot: drop a 512x512 portrait here to replace the generated one (see docs/art-spec.md).")]
+        public Sprite portrait;
+
+        [Header("Stats")]
         [Min(1)] public int maxHp = 300;
         [Tooltip("Base damage this character adds to every ball hit (averaged over the party).")]
         [Min(0)] public float attack = 10f;
