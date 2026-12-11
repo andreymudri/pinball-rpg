@@ -42,6 +42,8 @@ namespace PinballRpg.Runtime
         public int Hits, Drains, Tunnels, Kills, Interrupts;
         public float MaxSpeedPx;
         public bool StressMode;
+        /// Optional effects; gameplay works without it.
+        public FxSystem Fx;
 
         readonly Dictionary<Collider2D, EnemyUnit> enemyByCollider = new Dictionary<Collider2D, EnemyUnit>();
         PhysicsTuning t;
@@ -121,6 +123,7 @@ namespace PinballRpg.Runtime
                 case EnemyActionKind.Attack:
                     Health.Damage(Mathf.RoundToInt(action.Amount));
                     DamageFlash = 1f;
+                    if (Fx != null) Fx.PartyHit(Mathf.RoundToInt(action.Amount));
                     break;
                 case EnemyActionKind.Barrier:
                     source.RaiseBarrier(action.Amount);
@@ -209,11 +212,21 @@ namespace PinballRpg.Runtime
 
             if (Powered)
             {
-                if (e.Runner.Interrupt()) Interrupts++;
+                if (e.Runner.Interrupt())
+                {
+                    Interrupts++;
+                    if (Fx != null) Fx.Interrupted(e.PositionPx);
+                }
                 if (e.BarrierUp) e.BreakBarrier();
             }
             int dmg = CombatMath.HitDamage(baseDamage, Combo.Count, PowerMultiplier);
-            DamageEnemy(e, EnemyRules.DamageThroughBarrier(dmg, e.BarrierUp, Powered));
+            int dealt = EnemyRules.DamageThroughBarrier(dmg, e.BarrierUp, Powered);
+            if (Fx != null)
+            {
+                if (dealt == 0 && dmg > 0) Fx.Blocked(e.PositionPx);
+                else Fx.Hit(e.PositionPx, e.Def.color, dealt, Powered);
+            }
+            DamageEnemy(e, dealt);
             Ball.Kick(Ball.PositionPx - e.PositionPx, t.bumperKick);
         }
 
@@ -221,6 +234,7 @@ namespace PinballRpg.Runtime
         {
             if (!e.TakeDamage(amount)) return;
             Kills++;
+            if (Fx != null) Fx.Kill(e.PositionPx, e.Def.color, e.Def.isBoss);
             if (nextWaveTimer < 0f && Enemies.All(x => !x.Alive)) nextWaveTimer = WaveDelay;
         }
 
@@ -243,8 +257,11 @@ namespace PinballRpg.Runtime
             LastPowerLevel = level;
 
             if (level >= t.powerLevelThresholds.Length)
+            {
+                if (Fx != null) Fx.Shockwave();
                 foreach (var e in Enemies.ToList())
                     if (e.Alive) DamageEnemy(e, EnemyRules.DamageThroughBarrier(Mathf.RoundToInt(t.shockwaveDamage), e.BarrierUp, true));
+            }
         }
 
         public bool TryUseSkill(int index)
@@ -253,11 +270,17 @@ namespace PinballRpg.Runtime
             var m = Party[index];
             if (!m.Gauge.TryConsume()) return false;
             var skill = m.Def.skill;
+            if (Fx != null) Fx.Skill(m.Def.displayName, skill.displayName, m.Def.color);
             switch (skill.kind)
             {
                 case SkillKind.DamageAllEnemies:
                     // Skills ignore barriers: they are the answer to a shielded boss.
-                    foreach (var e in Enemies.ToList()) if (e.Alive) DamageEnemy(e, Mathf.RoundToInt(skill.amount));
+                    foreach (var e in Enemies.ToList())
+                    {
+                        if (!e.Alive) continue;
+                        if (Fx != null) Fx.Hit(e.PositionPx, m.Def.color, Mathf.RoundToInt(skill.amount), true);
+                        DamageEnemy(e, Mathf.RoundToInt(skill.amount));
+                    }
                     break;
                 case SkillKind.PowerBoost:
                     PowerTimer = Mathf.Max(PowerTimer, skill.duration);

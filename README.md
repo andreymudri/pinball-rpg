@@ -9,8 +9,8 @@ Android comes first.
 1. **Pick the engine:** done. Unity 6, see [ADR 0001](docs/decisions/0001-engine-choice.md) and [the bake-off spec](docs/prototype-spec.md). The Godot prototype is still in git history.
 2. **Combat vertical slice** (current):
    - **2a, structure:** done. Pure combat rules with tests, data files, and the speed cap.
-   - **2b, combat loop (this step):** power flip levels, enemy attacks against party HP, and a boss with patterns.
-   - **2c, feel and effects:** particles, damage numbers, skill cut-ins, and an effects stress test on the A31.
+   - **2b, combat loop:** done. power flip levels, enemy attacks against party HP, and a boss with patterns.
+   - **2c, feel and effects (this step):** particles, damage numbers, skill cut-ins, and an effects stress test on the A31.
    - **2d, pipeline:** a one-command Android build, and CI running the tests.
 3. **Gacha and roster:** banners, rates, pity, earned currency, collection, and 6 to 9 original characters.
 4. **v1:** a written v1 checklist, a performance target, save/load, and a bug-fixing pass.
@@ -46,4 +46,11 @@ All gameplay values are in field pixels (720x1280, y down). `PxSpace` converts t
 Input uses the legacy Input Manager. If Player Settings > Active Input Handling is set to "Input System Package (New)"
 only, set it to **Both**.
 
-`adb logcat | grep -E "combat|TUNNEL"` shows the fight results and any tunneling.
+`adb logcat | grep -E "combat|perf|TUNNEL"` shows fight results, frame-rate lines every 10 s, and any tunneling.
+
+## Effects performance test (A31)
+
+1. Turn on **Stress** (ball) and **FX stress** (8 bursts and 8 damage numbers every 0.1 s, plus shake). Then tap **Reset min**.
+2. Play for 3 minutes, using skills and level 3 power flips.
+3. Read `min` on the HUD, or `session_min` in the `[perf]` log lines. **Target: never below 50 FPS.**
+   If it dips, note the `particles` count at the time.
