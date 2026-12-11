@@ -36,8 +36,16 @@ namespace PinballRpg.Runtime
             SetupCamera();
             director = new GameObject("Combat").AddComponent<CombatDirector>();
             director.Begin(setup);
+            var fx = director.gameObject.AddComponent<FxSystem>();
+            fx.Init(cam);
+            director.Fx = fx;
+            var perf = director.gameObject.AddComponent<PerfMonitor>();
+            perf.Fx = fx;
+            perf.Director = director;
             var hud = director.gameObject.AddComponent<CombatHud>();
             hud.Director = director;
+            hud.Fx = fx;
+            hud.Perf = perf;
             director.PowerInput.IsBlocked = hud.IsOverHud;
         }
 

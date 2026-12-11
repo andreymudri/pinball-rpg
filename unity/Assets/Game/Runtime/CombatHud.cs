@@ -9,9 +9,9 @@ namespace PinballRpg.Runtime
     public class CombatHud : MonoBehaviour
     {
         public CombatDirector Director;
+        public FxSystem Fx;
+        public PerfMonitor Perf;
         public bool ShowDevStats = true;
-
-        float fps = 60f;
 
         float GuiScale => Screen.width / PxSpace.FieldWidth;
         float GuiHeight => Screen.height / GuiScale;
@@ -22,19 +22,16 @@ namespace PinballRpg.Runtime
             float x = screenPos.x / GuiScale;
             float y = (Screen.height - screenPos.y) / GuiScale;
             bool bottomBar = y > GuiHeight - 170f;
-            bool devToggles = ShowDevStats && y < 220f && x > 520f;
+            bool devToggles = ShowDevStats && y < 280f && x > 520f;
             return bottomBar || devToggles || Director.Outcome != CombatOutcome.Ongoing;
         }
 
-        void Update()
-        {
-            fps = Mathf.Lerp(fps, 1f / Mathf.Max(Time.unscaledDeltaTime, 0.0001f), 0.1f);
-        }
+        string SessionMinText() => Perf.SessionMinFps < 10000f ? Perf.SessionMinFps.ToString("0") : "-";
 
         void OnGUI()
         {
             var d = Director;
-            if (d == null || d.Setup == null) return;
+            if (d == null || d.Setup == null || Fx == null || Perf == null) return;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, Vector3.one * GuiScale);
             float gh = GuiHeight;
 
@@ -63,13 +60,21 @@ namespace PinballRpg.Runtime
             // Dev stats and toggles
             if (ShowDevStats)
             {
-                GUI.Label(new Rect(40, 104, 470, 60),
-                    $"FPS {fps:0}  speed {d.Ball.VelocityPx.magnitude:0} (max {d.MaxSpeedPx:0})\n" +
+                GUI.Label(new Rect(40, 104, 480, 80),
+                    $"FPS {Perf.SmoothedFps:0} (min5s {Perf.WindowMinFps:0}, min {SessionMinText()})  parts {Fx.ParticleCount}\n" +
+                    $"speed {d.Ball.VelocityPx.magnitude:0} (max {d.MaxSpeedPx:0})\n" +
                     $"hits {d.Hits}  best {d.Combo.Best}  interrupts {d.Interrupts}  drains {d.Drains}  TUNNELS {d.Tunnels}", small);
                 if (GUI.Button(new Rect(540, 30, 150, 50), $"Stress: {(d.StressMode ? "ON" : "off")}", smallBtn))
                     d.StressMode = !d.StressMode;
                 if (GUI.Button(new Rect(540, 90, 150, 50), $"Assist: {(d.AssistOn ? "ON" : "off")}", smallBtn))
                     d.SetAssist(!d.AssistOn);
+                if (GUI.Button(new Rect(540, 150, 150, 50), $"FX stress: {(Fx.StressMode ? "ON" : "off")}", smallBtn))
+                {
+                    Fx.StressMode = !Fx.StressMode;
+                    Perf.ResetStats();
+                }
+                if (GUI.Button(new Rect(540, 210, 150, 50), "Reset min", smallBtn))
+                    Perf.ResetStats();
             }
 
             // Enemy HP labels
@@ -120,6 +125,38 @@ namespace PinballRpg.Runtime
             }
             GUI.enabled = true;
             GUI.color = prevColor;
+
+            // Floating damage numbers
+            if (cam != null)
+            {
+                foreach (var n in Fx.Numbers)
+                {
+                    float k = n.Age / FxSystem.NumberLifetime;
+                    Vector3 sp = cam.WorldToScreenPoint(PxSpace.ToWorld(n.PositionPx));
+                    var gp = new Vector2(sp.x / GuiScale, (Screen.height - sp.y) / GuiScale - 60f * k);
+                    var style = new GUIStyle(center) { fontSize = Mathf.RoundToInt(26 * n.Scale * (k < 0.15f ? 1f + (0.15f - k) * 3f : 1f)) };
+                    GUI.color = new Color(0, 0, 0, 0.6f * (1f - k));
+                    GUI.Label(new Rect(gp.x - 98, gp.y - 18, 200, 40), n.Text, style);
+                    GUI.color = new Color(n.Color.r, n.Color.g, n.Color.b, 1f - k * k);
+                    GUI.Label(new Rect(gp.x - 100, gp.y - 20, 200, 40), n.Text, style);
+                }
+                GUI.color = prevColor;
+            }
+
+            // Skill cut-in: a colored band that slides in, holds, and slides out
+            var cut = Fx.ActiveCutIn;
+            if (cut != null)
+            {
+                float k = cut.Age / FxSystem.CutInLifetime;
+                float slide = k < 0.2f ? 1f - k / 0.2f : k > 0.8f ? -(k - 0.8f) / 0.2f : 0f;
+                float x = slide * PxSpace.FieldWidth;
+                float y = gh * 0.42f;
+                GUI.color = new Color(cut.Color.r, cut.Color.g, cut.Color.b, 0.85f);
+                GUI.DrawTexture(new Rect(x, y, PxSpace.FieldWidth, 120), SpriteFactory.White);
+                GUI.color = prevColor;
+                GUI.Label(new Rect(x, y + 8, PxSpace.FieldWidth, 60), cut.Title, new GUIStyle(title) { fontSize = 44 });
+                GUI.Label(new Rect(x, y + 70, PxSpace.FieldWidth, 36), cut.Subtitle, center);
+            }
 
             // Party hit flash
             if (d.DamageFlash > 0f)
