@@ -58,6 +58,8 @@ only, set it to **Both**.
 2. Play for 3 minutes, using skills and level 3 power flips.
 3. Read `min` on the HUD, or `session_min` in the `[perf]` log lines. **Target: never below 50 FPS.**
    If it dips, note the `particles` count at the time.
+4. Also read `hitch` and `worst` (HUD) or `hitch20`, `slow30` and `worst_ms` (log). A low `min` with a handful of
+   hitches is a one-off spike, such as GC or a first-time load. Hundreds of slow frames mean sustained lag.
 
 ## CI
 
