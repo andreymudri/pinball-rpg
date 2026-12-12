@@ -101,6 +101,12 @@ namespace PinballRpg.Runtime
         // Followers: ghost balls that replay the leader's trail (Core/TrailBalls.cs).
         readonly Trail trail = new Trail();
         readonly HitGate followerGate = new HitGate(FollowerRules.RehitCooldown);
+        readonly HitReplay replay = new HitReplay(FollowerRules.MaxFollowers);
+        readonly List<int> dueHits = new List<int>();
+        // Per-fight enemy ids for the follower gate and replay (Object.GetInstanceID is obsolete in Unity 6.7).
+        readonly Dictionary<EnemyUnit, int> enemyIds = new Dictionary<EnemyUnit, int>();
+        readonly Dictionary<int, EnemyUnit> enemyById = new Dictionary<int, EnemyUnit>();
+        int nextEnemyId;
         readonly List<SpriteRenderer> followers = new List<SpriteRenderer>();
         /// Follower positions in px (for the HUD or tests); only meaningful while visible.
         public readonly List<Vector2> FollowerPositionsPx = new List<Vector2>();
@@ -176,6 +182,8 @@ namespace PinballRpg.Runtime
             foreach (var e in Enemies) if (e != null) Destroy(e.gameObject);
             Enemies.Clear();
             enemyByCollider.Clear();
+            enemyIds.Clear();
+            enemyById.Clear();
             if (index >= WaveCount) return;
             foreach (var spawn in Setup.stage.waves[index].spawns)
                 if (spawn.enemy != null) AddEnemy(spawn.enemy, spawn.positionPx);
@@ -187,6 +195,9 @@ namespace PinballRpg.Runtime
             e.transform.SetParent(transform, true);
             Enemies.Add(e);
             enemyByCollider[e.Collider] = e;
+            int id = ++nextEnemyId;
+            enemyIds[e] = id;
+            enemyById[id] = e;
         }
 
         void SummonMinions(EnemyDef def, int count)
@@ -233,6 +244,7 @@ namespace PinballRpg.Runtime
             Ball.Respawn(FieldLayout.BallSpawn, new Vector2(Random.Range(-300f, 300f), 0f));
             // Followers vanish and come back with the main ball: start a fresh trail.
             trail.Clear();
+            replay.Clear();
             foreach (var f in followers) f.enabled = false;
         }
 
@@ -322,6 +334,14 @@ namespace PinballRpg.Runtime
             if (Outcome != CombatOutcome.Ongoing) return;
             if (!enemyByCollider.TryGetValue(other, out var e) || !e.Alive) return;
             HitEnemy(e, 0);
+            if (followers.Count > 0 && enemyIds.TryGetValue(e, out int id))
+            {
+                // Put the rebound point itself on the trail, so followers visibly reach the enemy,
+                // and queue the hit for each follower to replay.
+                Vector2 at = Ball.PositionPx;
+                trail.Record(Time.time, at.x, at.y);
+                replay.Add(Time.time, id);
+            }
             Ball.Kick(Ball.PositionPx - e.PositionPx, t.bumperKick);
         }
 
@@ -332,6 +352,7 @@ namespace PinballRpg.Runtime
             float now = Time.time;
             Vector2 lead = PxSpace.ToPx(Ball.transform.position);   // interpolated, matches what's drawn
             trail.Record(now, lead.x, lead.y);
+            replay.Prune(now - FollowerRules.Delay(FollowerRules.MaxFollowers - 1) - 0.5f);
             for (int i = 0; i < followers.Count; i++)
             {
                 var sr = followers[i];
@@ -345,10 +366,21 @@ namespace PinballRpg.Runtime
                 sr.transform.position = PxSpace.ToWorld(p);
                 FollowerPositionsPx[i] = p;
                 int hitter = i + 1;   // party index of this follower's hero
+                // Replay the leader's hits this follower has reached (works at any ball speed)...
+                dueHits.Clear();
+                replay.Due(i, now - FollowerRules.Delay(i), dueHits);
+                foreach (int id in dueHits)
+                {
+                    if (!enemyById.TryGetValue(id, out var e) || e == null || !e.Alive) continue;
+                    if (!followerGate.TryHit(hitter, id, now)) continue;
+                    HitEnemy(e, hitter);
+                    if (Outcome != CombatOutcome.Ongoing) return;
+                }
+                // ...and hit anything else the trail passes over.
                 foreach (var e in Enemies)
                 {
                     if (!e.Alive || !FollowerRules.Touches(x, y, t.ballRadius, e.PositionPx.x, e.PositionPx.y, e.Def.radiusPx)) continue;
-                    if (!followerGate.TryHit(hitter, e.GetInstanceID(), now)) continue;
+                    if (!enemyIds.TryGetValue(e, out int id) || !followerGate.TryHit(hitter, id, now)) continue;
                     HitEnemy(e, hitter);
                     if (Outcome != CombatOutcome.Ongoing) return;
                 }

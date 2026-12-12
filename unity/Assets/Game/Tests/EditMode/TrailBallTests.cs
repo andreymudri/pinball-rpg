@@ -66,5 +66,38 @@ namespace PinballRpg.Tests
             Assert.That(gate.TryHit(2, 7, 0.1f), Is.True);
             Assert.That(gate.TryHit(1, 7, 0.35f), Is.True);
         }
+    
+        [Test]
+        public void HitReplay_EachFollowerReplaysEachLeaderHitOnce()
+        {
+            var replay = new HitReplay(2);
+            replay.Add(1.00f, 7);
+            replay.Add(1.05f, 9);
+            var due = new System.Collections.Generic.List<int>();
+            replay.Due(0, 1.02f, due);
+            Assert.That(due, Is.EqualTo(new[] { 7 }));
+            due.Clear();
+            replay.Due(0, 1.20f, due);
+            Assert.That(due, Is.EqualTo(new[] { 9 }));
+            due.Clear();
+            replay.Due(0, 1.30f, due);
+            Assert.That(due, Is.Empty);
+            replay.Due(1, 1.30f, due);
+            Assert.That(due, Is.EqualTo(new[] { 7, 9 }));
+        }
+
+        [Test]
+        public void HitReplay_ClearAndPruneDropHits()
+        {
+            var replay = new HitReplay(1);
+            replay.Add(1f, 1);
+            replay.Add(2f, 2);
+            replay.Prune(1.5f);
+            Assert.That(replay.Pending, Is.EqualTo(1));
+            replay.Clear();
+            var due = new System.Collections.Generic.List<int>();
+            replay.Due(0, 5f, due);
+            Assert.That(due, Is.Empty);
+        }
     }
 }
