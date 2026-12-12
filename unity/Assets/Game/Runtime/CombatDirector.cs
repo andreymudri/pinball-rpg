@@ -92,8 +92,8 @@ namespace PinballRpg.Runtime
         PhysicsTuning t;
         float baseDamage, stressTimer, nextWaveTimer = -1f;
 
-        /// `limitBreakOf` (optional) returns a character's limit-break level for stat bonuses.
-        public void Begin(CombatSetup setup, System.Func<CharacterDef, int> limitBreakOf = null)
+        /// `statMultiplierOf` (optional) returns a character's stat multiplier (limit break and level).
+        public void Begin(CombatSetup setup, System.Func<CharacterDef, float> statMultiplierOf = null)
         {
             Setup = setup;
             t = setup.tuning;
@@ -113,7 +113,7 @@ namespace PinballRpg.Runtime
 
             var members = setup.party.Where(c => c != null).ToList();
             foreach (var c in members) Party.Add(new PartyMember { Def = c, Gauge = new SkillGauge(c.skillGaugeNeed) });
-            float Mult(CharacterDef c) => ProfileRules.StatMultiplier(limitBreakOf != null ? limitBreakOf(c) : 0);
+            float Mult(CharacterDef c) => statMultiplierOf != null ? statMultiplierOf(c) : 1f;
             Health = new PartyHealth(Mathf.Max(1, Mathf.RoundToInt(members.Sum(c => c.maxHp * Mult(c)))));
             baseDamage = members.Count > 0 ? members.Average(c => c.attack * Mult(c)) : 10f;
             Clock = new CombatClock(setup.stage.timeLimitSeconds);

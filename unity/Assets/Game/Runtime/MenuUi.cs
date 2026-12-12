@@ -374,7 +374,7 @@ namespace PinballRpg.Runtime
                 portrait.colors = colors;
             }
             PlaceTop((RectTransform)portrait.transform, x, y, width, width);
-            string name = owned ? c.displayName : "???";
+            string name = owned ? $"{c.displayName}  Lv{Root.LevelOf(c.id)}" : "???";
             string stars = new string('*', c.stars) + (owned && limitBreak > 0 ? $"  LB{limitBreak}" : "");
             PlaceTop(MakeText(parent, "CardName", name, 18, TextAnchor.MiddleCenter).rectTransform, x, y + width, width, 30);
             var starText = MakeText(parent, "CardStars", stars, 18, TextAnchor.MiddleCenter);
@@ -391,13 +391,17 @@ namespace PinballRpg.Runtime
             float bw = W - 60;
 
             int lb = Root.LimitBreakOf(c.id);
-            float mult = ProfileRules.StatMultiplier(lb);
+            var unit = ProfileRules.Find(Root.Profile, c.id);
+            float mult = ProfileRules.UnitStatMultiplier(unit);
+            int level = Root.LevelOf(c.id), cap = LevelRules.MaxLevel(lb);
+            string xpLine = level >= cap ? "max level (limit break raises the cap)"
+                : $"XP {unit?.xp ?? 0}/{LevelRules.XpToNext(level)}";
             PlaceTop(MakeRaw(box.transform, "Portrait", PortraitFactory.Get(c), Color.white).rectTransform, bw / 2 - 160, 20, 320, 320);
             const float y = 350f;
             PlaceTop(MakeText(box.transform, "Name", c.displayName, 40, TextAnchor.MiddleCenter, FontStyle.Bold).rectTransform, 0, y, bw, 50);
             PlaceTop(MakeText(box.transform, "Meta",
-                $"{new string('*', c.stars)}  {c.role}  ·  Limit break {lb}/{ProfileRules.MaxLimitBreak}", 18,
-                TextAnchor.MiddleCenter).rectTransform, 0, y + 50, bw, 30);
+                $"{new string('*', c.stars)}  {c.role}  ·  Lv {level}/{cap}  ·  LB {lb}/{ProfileRules.MaxLimitBreak}  ·  {xpLine}", 16,
+                TextAnchor.MiddleCenter, wrap: true).rectTransform, 20, y + 50, bw - 40, 40);
             PlaceTop(MakeText(box.transform, "Stats",
                 $"HP {Mathf.RoundToInt(c.maxHp * mult)}    Attack {c.attack * mult:0.#}    Gauge {c.skillGaugeNeed:0} hits\n" +
                 $"Skill: {c.skill.displayName} ({SkillText(c.skill)})", 20, TextAnchor.UpperLeft, wrap: true).rectTransform,
