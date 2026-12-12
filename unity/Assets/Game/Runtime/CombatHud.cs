@@ -287,6 +287,8 @@ namespace PinballRpg.Runtime
             var img = MakeImage(parent, name, Color.white);
             img.raycastTarget = true;
             var button = img.gameObject.AddComponent<Button>();
+            // Selectable.Reset() only fills targetGraphic in the editor, so set it for player builds.
+            button.targetGraphic = img;
             var colors = button.colors;
             colors.normalColor = tint;
             colors.highlightedColor = tint;
