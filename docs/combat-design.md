@@ -48,11 +48,32 @@ Each enemy repeats a pattern of actions. Each action has a cooldown, then a **wi
 
 **Enrage:** at or below `enrageBelowHpFraction` of max HP, the whole pattern runs `enrageSpeedMultiplier` times faster.
 
-## Default stage: Training Grounds
+## Stages
+
+Stages are played in order, and each one unlocks when the one before it is cleared. Home has arrows to browse all of
+them, and locked stages show which stage unlocks them. After a first clear, Home opens on the newly unlocked stage.
+Retry replays the same stage.
+
+### 1. Training Grounds (3:00)
 
 1. Three Blobs (each attacks for 25 every ~7 s).
 2. Two Shellbacks (barrier, then attack for 45) and a Blob.
 3. **Warden** boss with 1500 HP: attack 70, summon 2 Blobs, barrier 5 s, then a heavy attack of 110.
    It enrages below 50% HP.
+
+### 2. Mirelight Hollow (3:20)
+
+1. Three Sprigs (fast, weak: 18 every ~4 s) and a Blob.
+2. Two Lanternmoths (short barrier, then attack 35) and a Sprig.
+3. Two Lanternmoths and a Shellback.
+4. **Mire Queen** boss with 2200 HP: summon 3 Sprigs, attack 80, barrier 4 s, heavy attack 120. Enrages below 40% at 1.6x.
+
+### 3. Cinder Spire (3:40)
+
+1. Two Emberlings (attack 40 every ~4.5 s) and a Shellback.
+2. A Basalt Golem (barrier 5 s, then attack 70) and two Emberlings.
+3. Two Basalt Golems and a Lanternmoth.
+4. **Pyre Tyrant** boss with 3000 HP: attack 90, barrier 6 s, summon 2 Emberlings, heavy attack 160.
+   Enrages below 50% at 1.7x.
 
 Not in v1: elements and damage types. These were decided against for v1; the data is ready for an `element` field later.

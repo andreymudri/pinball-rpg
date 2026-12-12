@@ -27,7 +27,7 @@ namespace PinballRpg.EditorTools
 
             var setup = DefaultContent.Create(out var enemies);
             foreach (var e in enemies) AssetDatabase.CreateAsset(e, $"{ContentDir}/Enemies/{e.name}.asset");
-            AssetDatabase.CreateAsset(setup.stage, $"{ContentDir}/{setup.stage.name}.asset");
+            foreach (var st in setup.stages) AssetDatabase.CreateAsset(st, $"{ContentDir}/{st.name}.asset");
             foreach (var c in setup.roster.characters) AssetDatabase.CreateAsset(c, $"{ContentDir}/Characters/{c.name}.asset");
             AssetDatabase.CreateAsset(setup.roster, $"{ContentDir}/Roster.asset");
             AssetDatabase.CreateAsset(setup.banner, $"{ContentDir}/{setup.banner.name}.asset");
