@@ -106,6 +106,57 @@ namespace PinballRpg.Core
         }
     }
 
+    /// The leader's hits, replayed by each follower when its delayed clock passes them. This is what
+    /// guarantees follower hits: a trail sampled once per frame cuts the corner of a fast rebound.
+    public sealed class HitReplay
+    {
+        readonly List<float> times = new List<float>();
+        readonly List<int> targets = new List<int>();
+        readonly float[] cursor;
+
+        public HitReplay(int followers)
+        {
+            cursor = new float[Math.Max(0, followers)];
+            for (int i = 0; i < cursor.Length; i++) cursor[i] = float.NegativeInfinity;
+        }
+
+        public int Pending => times.Count;
+
+        /// Records a leader hit on `target` at `time`.
+        public void Add(float time, int target)
+        {
+            times.Add(time);
+            targets.Add(target);
+        }
+
+        /// Forgets every recorded hit (the main ball drained or respawned).
+        public void Clear()
+        {
+            times.Clear();
+            targets.Clear();
+        }
+
+        /// Adds to `into` the targets follower `follower` reaches by `delayedTime` that it hasn't replayed yet.
+        public void Due(int follower, float delayedTime, List<int> into)
+        {
+            if (follower < 0 || follower >= cursor.Length) return;
+            float from = cursor[follower];
+            for (int i = 0; i < times.Count; i++)
+                if (times[i] > from && times[i] <= delayedTime) into.Add(targets[i]);
+            if (delayedTime > from) cursor[follower] = delayedTime;
+        }
+
+        /// Drops hits recorded before `time` (every follower has already passed them).
+        public void Prune(float time)
+        {
+            int n = 0;
+            while (n < times.Count && times[n] < time) n++;
+            if (n == 0) return;
+            times.RemoveRange(0, n);
+            targets.RemoveRange(0, n);
+        }
+    }
+
     /// Per (ball, target) cooldown, so a ghost passing through an enemy counts once.
     public sealed class HitGate
     {
