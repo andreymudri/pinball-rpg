@@ -26,5 +26,7 @@ namespace PinballRpg.Data
         [Tooltip("Combo hits needed to fill the skill gauge.")]
         [Min(1)] public float skillGaugeNeed = 12f;
         public SkillDef skill = new SkillDef();
+        [Tooltip("Passive ability, always on while this character is in the party.")]
+        public AbilityDef ability = new AbilityDef();
     }
 }

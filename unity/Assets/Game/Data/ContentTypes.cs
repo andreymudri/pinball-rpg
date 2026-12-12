@@ -27,6 +27,35 @@ namespace PinballRpg.Data
         public float duration = 3f;
     }
 
+    /// A character's passive ability (see Core/Abilities.cs).
+    [Serializable]
+    public class AbilityDef
+    {
+        public string displayName = "";
+        public AbilityKind kind = AbilityKind.None;
+        [Tooltip("Fraction: 0.2 = +20% (or 20% less damage taken, or 20% of the gauge).")]
+        public float amount;
+        [Tooltip("ComboDamage only: the combo needed.")]
+        [Min(0)] public int threshold;
+
+        public Ability ToCore() => new Ability(kind, amount, threshold);
+
+        public string Describe()
+        {
+            int pct = Mathf.RoundToInt(amount * 100f);
+            switch (kind)
+            {
+                case AbilityKind.ComboDamage: return $"+{pct}% damage at {threshold}+ combo";
+                case AbilityKind.PowerDamage: return $"+{pct}% damage on power hits";
+                case AbilityKind.BossDamage: return $"+{pct}% damage to bosses";
+                case AbilityKind.DamageReduction: return $"party takes {pct}% less damage";
+                case AbilityKind.GaugeBoost: return $"own skill gauge fills {pct}% faster";
+                case AbilityKind.StartCharged: return $"starts with the skill {pct}% charged";
+                default: return "none";
+            }
+        }
+    }
+
     /// One step of an enemy's attack pattern (see Core/EnemyActions.cs).
     [Serializable]
     public class EnemyActionDef

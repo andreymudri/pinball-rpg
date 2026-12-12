@@ -404,12 +404,20 @@ namespace PinballRpg.Runtime
                 TextAnchor.MiddleCenter, wrap: true).rectTransform, 20, y + 50, bw - 40, 40);
             PlaceTop(MakeText(box.transform, "Stats",
                 $"HP {Mathf.RoundToInt(c.maxHp * mult)}    Attack {c.attack * mult:0.#}    Gauge {c.skillGaugeNeed:0} hits\n" +
-                $"Skill: {c.skill.displayName} ({SkillText(c.skill)})", 20, TextAnchor.UpperLeft, wrap: true).rectTransform,
-                30, y + 95, bw - 60, 120);
+                $"Skill: {c.skill.displayName} ({SkillText(c.skill)})\n" +
+                AbilityText(c.ability), 20, TextAnchor.UpperLeft, wrap: true).rectTransform,
+                30, y + 95, bw - 60, 150);
             if (!string.IsNullOrEmpty(c.bio))
-                PlaceTop(MakeText(box.transform, "Bio", c.bio, 16, TextAnchor.UpperLeft, wrap: true).rectTransform, 30, y + 190, bw - 60, 90);
+                PlaceTop(MakeText(box.transform, "Bio", c.bio, 16, TextAnchor.UpperLeft, wrap: true).rectTransform, 30, y + 250, bw - 60, 90);
             var close = MakeButton(box.transform, "Close", "Close", 20, () => { detail = null; Rebuild(); });
             PlaceBottom((RectTransform)close.transform, bw / 2 - 120, 20, 240, 80);
+        }
+
+        static string AbilityText(AbilityDef a)
+        {
+            if (a == null || a.kind == AbilityKind.None) return "Ability: none";
+            string name = string.IsNullOrEmpty(a.displayName) ? "" : a.displayName + " ";
+            return $"Ability: {name}({a.Describe()})";
         }
 
         static string SkillText(SkillDef s)
