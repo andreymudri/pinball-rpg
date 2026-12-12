@@ -16,6 +16,33 @@ namespace PinballRpg.Runtime
             frames <= 0 ? 0f : (float)(ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / frames);
         int logFrames;
 
+        // Unity's own frame timings (main thread, render thread, GPU). They are on in development
+        // builds; in other builds the values stay 0 unless Player Settings > Frame Timing Stats is on.
+        readonly FrameTiming[] timing = new FrameTiming[1];
+        double mainMs, renderMs, gpuMs, gpuMaxMs;
+        int timedFrames, lastGcCount, hitchLogBudget = 5;
+        int gcAtLastLog;
+
+        /// Battery temperature in °C on Android (a stand-in for how hot the phone is), NaN elsewhere.
+        /// A slowdown that grows with temperature is thermal throttling, not the game.
+        static float BatteryTempC()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity");
+                using var filter = new AndroidJavaObject("android.content.IntentFilter", "android.intent.action.BATTERY_CHANGED");
+                using var intent = activity.Call<AndroidJavaObject>("registerReceiver", null, filter);
+                if (intent == null) return float.NaN;
+                return intent.Call<int>("getIntExtra", "temperature", -10000) / 10f;
+            }
+            catch (System.Exception) { return float.NaN; }
+#else
+            return float.NaN;
+#endif
+        }
+
         const float Window = 5f;
         const float LogInterval = 10f;
 
@@ -43,6 +70,8 @@ namespace PinballRpg.Runtime
             warmup = 1f;
         }
 
+        void Awake() => lastGcCount = gcAtLastLog = System.GC.CollectionCount(0);
+
         // Coming back from the background gives one frame as long as the time away: not a hitch.
         void OnApplicationPause(bool pausing)
         {
@@ -54,6 +83,19 @@ namespace PinballRpg.Runtime
             float dt = Mathf.Max(Time.unscaledDeltaTime, 0.0001f);
             if (Time.timeScale == 0f) return;   // paused fight: nothing to measure
             logFrames++;
+
+            FrameTimingManager.CaptureFrameTimings();
+            bool haveTiming = FrameTimingManager.GetLatestTimings(1, timing) > 0;
+            if (haveTiming)
+            {
+                mainMs += timing[0].cpuMainThreadFrameTime;
+                renderMs += timing[0].cpuRenderThreadFrameTime;
+                gpuMs += timing[0].gpuFrameTime;
+                gpuMaxMs = System.Math.Max(gpuMaxMs, timing[0].gpuFrameTime);
+                timedFrames++;
+            }
+            int gcCount = System.GC.CollectionCount(0);
+            bool gcThisFrame = gcCount != lastGcCount;
             float fps = 1f / dt;
             SmoothedFps = Mathf.Lerp(SmoothedFps, fps, 0.1f);
 
@@ -64,7 +106,21 @@ namespace PinballRpg.Runtime
             SessionMinFps = Mathf.Min(SessionMinFps, fps);
             FramesCounted++;
             if (dt > 1f / 30f) SlowFrames++;
-            if (dt > 1f / 20f) HitchFrames++;
+            if (dt > 1f / 20f)
+            {
+                HitchFrames++;
+                // One line per hitch (at most 5 every 10 s) says where that frame went.
+                if (hitchLogBudget > 0)
+                {
+                    hitchLogBudget--;
+                    Debug.Log($"[hitch] ms={dt * 1000f:0} gc={(gcThisFrame ? "yes" : "no")} " +
+                              (haveTiming
+                                  ? $"main_ms={timing[0].cpuMainThreadFrameTime:0.0} render_ms={timing[0].cpuRenderThreadFrameTime:0.0} gpu_ms={timing[0].gpuFrameTime:0.0} "
+                                  : "timings=off ") +
+                              $"particles={(Fx != null ? Fx.ParticleCount : 0)} temp_c={BatteryTempC():0.0}");
+                }
+            }
+            lastGcCount = gcCount;
             WorstFrameMs = Mathf.Max(WorstFrameMs, dt * 1000f);
             windowTimer += dt;
             if (windowTimer >= Window)
@@ -85,6 +141,13 @@ namespace PinballRpg.Runtime
                           $"numbers={(Fx != null ? Fx.Numbers.Count : 0)} screen={Screen.width}x{Screen.height} " +
                           $"particles={(Fx != null ? Fx.ParticleCount : 0)} fx_stress={(Fx != null && Fx.StressMode)} " +
                           $"ball_stress={(Director != null && Director.StressMode)}");
+                int n = System.Math.Max(timedFrames, 1);
+                Debug.Log($"[perf2] main_ms={mainMs / n:0.0} render_ms={renderMs / n:0.0} gpu_ms={gpuMs / n:0.0} gpu_max_ms={gpuMaxMs:0.0} " +
+                          $"timed_frames={timedFrames} gc_runs={gcCount - gcAtLastLog} temp_c={BatteryTempC():0.0}");
+                gcAtLastLog = gcCount;
+                mainMs = renderMs = gpuMs = gpuMaxMs = 0;
+                timedFrames = 0;
+                hitchLogBudget = 5;
                 GuiTicks = FxTicks = SimTicks = 0;
                 logFrames = 0;
             }
