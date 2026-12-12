@@ -109,15 +109,37 @@ namespace PinballRpg.Runtime
             if (along < surface.magnitude) ball.Body.linearVelocity += n * (surface.magnitude - along);
         }
 
+        /// Fires when the ball is about to reach the resting blade, not merely near it. The swing
+        /// takes only flipTime (~0.07 s), so flipping on proximity alone swings and drops back
+        /// before a falling ball arrives. This estimates time to contact from the ball's distance
+        /// to the blade and its speed toward it.
         void CheckAutoFlip()
         {
             if (state != State.Rest || timer > 0f || ball.Frozen) return;
-            Vector2 d = ball.PositionPx - PivotPx;
-            if (d.magnitude > t.autoFlipRadius) return;
-            if (d.x * -Side < -t.ballRadius) return;   // behind the pivot, not over the blade
-            if (d.y < -110f) return;                   // too far above
-            if (ball.VelocityPx.y < -150f) return;     // already rising fast
-            Flip();
+            Vector2 c = ball.Body.position;                          // world units, y up
+            Vector2 pivot = PxSpace.ToWorld(PivotPx);
+            if ((c - pivot).magnitude > t.autoFlipRadius * PxSpace.Scale) return;
+
+            // Resting blade as a segment from the pivot to the tip.
+            float rad = restAngle * Mathf.Deg2Rad;
+            var along = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * (-Side);
+            Vector2 tip = pivot + along * (t.flipperLength * PxSpace.Scale);
+            Vector2 seg = tip - pivot;
+            float u = Mathf.Clamp01(Vector2.Dot(c - pivot, seg) / seg.sqrMagnitude);
+            Vector2 q = pivot + seg * u;
+            Vector2 toBall = c - q;
+            float dist = toBall.magnitude;
+            if (dist < 0.0001f) { Flip(); return; }
+            Vector2 n = toBall / dist;
+            if (n.y < 0f) return;                                    // ball is under the blade
+
+            float halfThickness = Mathf.Lerp(14f, 6f, u) * PxSpace.Scale;
+            float gap = dist - t.ballRadius * PxSpace.Scale - halfThickness;
+            if (gap <= t.autoFlipContactGap * PxSpace.Scale) { Flip(); return; }
+
+            float approach = -Vector2.Dot(ball.Body.linearVelocity, n);   // units/s toward the blade
+            if (approach <= 0f) return;                              // moving away or sliding along
+            if (gap / approach <= t.autoFlipLeadTime) Flip();
         }
     }
 }

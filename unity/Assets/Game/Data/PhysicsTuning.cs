@@ -18,7 +18,13 @@ namespace PinballRpg.Data
         public float flipTime = 0.07f;
         public float flipHold = 0.10f;
         public float flipCooldown = 0.05f;
+        [Tooltip("Coarse filter: auto-flip only looks at the ball within this distance of the pivot.")]
         public float autoFlipRadius = 175f;
+        [Tooltip("Auto-flip fires when the ball is this many seconds from touching the resting blade, " +
+                 "so the blade meets it mid-swing instead of swinging early and missing.")]
+        public float autoFlipLeadTime = 0.04f;
+        [Tooltip("A ball this close to the resting blade (px) is flipped right away, e.g. when it rolls down the blade.")]
+        public float autoFlipContactGap = 6f;
         [Tooltip("Engine-independent fix that guarantees the flipper's surface speed on contact.")]
         public bool flipAssist = true;
 
