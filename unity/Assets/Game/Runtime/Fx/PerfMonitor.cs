@@ -7,6 +7,15 @@ namespace PinballRpg.Runtime
     /// every 10 s for `adb logcat`.
     public class PerfMonitor : MonoBehaviour
     {
+        // CPU time spent in our own code, summed between log lines. If these are small while
+        // frames are slow, the cost is in Unity's rendering or the GPU, not in game scripts.
+        public static long GuiTicks, FxTicks, SimTicks;
+        public static System.Diagnostics.Stopwatch Begin() => System.Diagnostics.Stopwatch.StartNew();
+        public static void End(System.Diagnostics.Stopwatch sw, ref long bucket) => bucket += sw.ElapsedTicks;
+        static float Ms(long ticks, int frames) =>
+            frames <= 0 ? 0f : (float)(ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / frames);
+        int logFrames;
+
         const float Window = 5f;
         const float LogInterval = 10f;
 
@@ -44,6 +53,7 @@ namespace PinballRpg.Runtime
         {
             float dt = Mathf.Max(Time.unscaledDeltaTime, 0.0001f);
             if (Time.timeScale == 0f) return;   // paused fight: nothing to measure
+            logFrames++;
             float fps = 1f / dt;
             SmoothedFps = Mathf.Lerp(SmoothedFps, fps, 0.1f);
 
@@ -71,8 +81,12 @@ namespace PinballRpg.Runtime
                 Debug.Log($"[perf] fps={SmoothedFps:0} window_min={WindowMinFps:0} session_min={SessionMinFps:0} " +
                           $"worst_ms={WorstFrameMs:0} slow30={SlowFrames} hitch20={HitchFrames} frames={FramesCounted} " +
                           $"gc_mb={System.GC.GetTotalMemory(false) / 1048576f:0.0} " +
+                          $"gui_ms={Ms(GuiTicks, logFrames):0.0} fx_ms={Ms(FxTicks, logFrames):0.0} sim_ms={Ms(SimTicks, logFrames):0.0} " +
+                          $"numbers={(Fx != null ? Fx.Numbers.Count : 0)} screen={Screen.width}x{Screen.height} " +
                           $"particles={(Fx != null ? Fx.ParticleCount : 0)} fx_stress={(Fx != null && Fx.StressMode)} " +
                           $"ball_stress={(Director != null && Director.StressMode)}");
+                GuiTicks = FxTicks = SimTicks = 0;
+                logFrames = 0;
             }
         }
     }

@@ -15,6 +15,7 @@ namespace PinballRpg.Runtime
             public Color Color;
             public float Age;
             public float Scale;
+            internal TextMesh Text3D, Shadow3D;
         }
 
         public class CutIn
@@ -35,6 +36,9 @@ namespace PinballRpg.Runtime
         public int ParticleCount => sparks != null ? sparks.particleCount : 0;
 
         ParticleSystem sparks;
+        Font numberFont;
+        float numberUnitScale = 1f;   // transform scale that makes a "0" one world unit tall
+        readonly Stack<DamageNumber> numberPool = new Stack<DamageNumber>();
         Camera cam;
         Vector3 camBase;
         float trauma, stressTimer;
@@ -44,6 +48,77 @@ namespace PinballRpg.Runtime
             cam = camera;
             camBase = cam.transform.position;
             sparks = CreateSparks();
+            try { numberFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); }
+            catch (System.ArgumentException) { numberFont = null; }
+            if (numberFont == null) Debug.LogWarning("[fx] Built-in font not found; damage numbers disabled.");
+            else
+            {
+                // Measure once so number sizes stay in field pixels whatever the font metrics are.
+                var probe = MakeTextMesh("probe", 0);
+                probe.text = "0";
+                var probeRenderer = probe.GetComponent<MeshRenderer>();
+                float h = probeRenderer != null ? probeRenderer.bounds.size.y : 0f;
+                // If the mesh isn't built yet, fall back to roughly 0.7 of a 6.4-unit line.
+                numberUnitScale = h > 0.0001f ? 1f / h : 1f / 4.5f;
+                Debug.Log($"[fx] number font: '0' is {h:0.000} units tall at scale 1");
+                Destroy(probe.gameObject);
+            }
+        }
+
+        // ---- damage numbers ----------------------------------------------------
+        // World-space TextMeshes from a pool. Their mesh is built once when the text is set;
+        // after that only position, scale and color change, which is far cheaper on phones
+        // than drawing every number through IMGUI each frame.
+
+        TextMesh MakeTextMesh(string name, int sortingOrder)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            var tm = go.AddComponent<TextMesh>();
+            tm.font = numberFont;
+            tm.fontSize = 64;
+            tm.characterSize = 1f;
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.alignment = TextAlignment.Center;
+            var mr = go.GetComponent<MeshRenderer>();
+            if (mr == null) mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = numberFont.material;
+            mr.sortingOrder = sortingOrder;
+            return tm;
+        }
+
+        DamageNumber RentNumber()
+        {
+            if (numberPool.Count > 0)
+            {
+                var n = numberPool.Pop();
+                n.Text3D.gameObject.SetActive(true);
+                n.Shadow3D.gameObject.SetActive(true);
+                return n;
+            }
+            return new DamageNumber { Shadow3D = MakeTextMesh("NumberShadow", 9), Text3D = MakeTextMesh("Number", 10) };
+        }
+
+        void ReturnNumber(DamageNumber n)
+        {
+            n.Text3D.gameObject.SetActive(false);
+            n.Shadow3D.gameObject.SetActive(false);
+            numberPool.Push(n);
+        }
+
+        void PlaceNumber(DamageNumber n)
+        {
+            float k = n.Age / NumberLifetime;
+            float pop = k < 0.15f ? 1f + (0.15f - k) * 3f : 1f;
+            float heightPx = 22f * n.Scale * pop;
+            float s = heightPx * PxSpace.Scale * numberUnitScale;
+            var pos = PxSpace.ToWorld(n.PositionPx + new Vector2(0f, -60f * k));
+            n.Text3D.transform.position = new Vector3(pos.x, pos.y, 0f);
+            n.Text3D.transform.localScale = new Vector3(s, s, 1f);
+            n.Shadow3D.transform.position = new Vector3(pos.x + 2f * PxSpace.Scale, pos.y - 2f * PxSpace.Scale, 0f);
+            n.Shadow3D.transform.localScale = n.Text3D.transform.localScale;
+            n.Text3D.color = new Color(n.Color.r, n.Color.g, n.Color.b, 1f - k * k);
+            n.Shadow3D.color = new Color(0f, 0f, 0f, 0.6f * (1f - k));
         }
 
         ParticleSystem CreateSparks()
@@ -148,12 +223,22 @@ namespace PinballRpg.Runtime
 
         public void AddNumber(Vector2 positionPx, string text, Color color, float scale)
         {
-            if (Numbers.Count >= MaxNumbers) Numbers.RemoveAt(0);
-            Numbers.Add(new DamageNumber
+            if (numberFont == null) return;
+            if (Numbers.Count >= MaxNumbers)
             {
-                PositionPx = positionPx + new Vector2(Random.Range(-14f, 14f), 0f),
-                Text = text, Color = color, Scale = scale,
-            });
+                ReturnNumber(Numbers[0]);
+                Numbers.RemoveAt(0);
+            }
+            var n = RentNumber();
+            n.PositionPx = positionPx + new Vector2(Random.Range(-14f, 14f), 0f);
+            n.Text = text;
+            n.Color = color;
+            n.Scale = scale;
+            n.Age = 0f;
+            n.Text3D.text = text;
+            n.Shadow3D.text = text;
+            PlaceNumber(n);
+            Numbers.Add(n);
         }
 
         /// Trauma-based shake: amount 0..1 adds up, decays quickly, offset grows with trauma squared.
@@ -161,11 +246,24 @@ namespace PinballRpg.Runtime
 
         void Update()
         {
+            var sw = PerfMonitor.Begin();
+            try { Tick(); }
+            finally { PerfMonitor.End(sw, ref PerfMonitor.FxTicks); }
+        }
+
+        void Tick()
+        {
             float dt = Time.deltaTime;
             for (int i = Numbers.Count - 1; i >= 0; i--)
             {
-                Numbers[i].Age += dt;
-                if (Numbers[i].Age >= NumberLifetime) Numbers.RemoveAt(i);
+                var n = Numbers[i];
+                n.Age += dt;
+                if (n.Age >= NumberLifetime)
+                {
+                    ReturnNumber(n);
+                    Numbers.RemoveAt(i);
+                }
+                else PlaceNumber(n);
             }
             if (ActiveCutIn != null)
             {

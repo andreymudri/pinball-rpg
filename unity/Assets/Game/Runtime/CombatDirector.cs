@@ -172,6 +172,13 @@ namespace PinballRpg.Runtime
 
         void FixedUpdate()
         {
+            var sw = PerfMonitor.Begin();
+            try { Step(); }
+            finally { PerfMonitor.End(sw, ref PerfMonitor.SimTicks); }
+        }
+
+        void Step()
+        {
             if (Outcome != CombatOutcome.Ongoing) return;
             float dt = Time.fixedDeltaTime;
             PowerTimer = Mathf.Max(0f, PowerTimer - dt);
@@ -205,6 +212,13 @@ namespace PinballRpg.Runtime
 
         void Update()
         {
+            var sw = PerfMonitor.Begin();
+            try { Tick(); }
+            finally { PerfMonitor.End(sw, ref PerfMonitor.SimTicks); }
+        }
+
+        void Tick()
+        {
             MaxSpeedPx = Mathf.Max(MaxSpeedPx, Ball.VelocityPx.magnitude);
             DamageFlash = Mathf.Max(0f, DamageFlash - Time.deltaTime * 3f);
             if (Outcome != CombatOutcome.Ongoing) return;
@@ -224,6 +238,8 @@ namespace PinballRpg.Runtime
             if (Outcome != CombatOutcome.Ongoing)
             {
                 Ball.Frozen = true;
+                StressMode = false;
+                if (Fx != null) Fx.StressMode = false;   // stress tests end with the fight
                 Finished?.Invoke(Outcome);
                 Debug.Log($"[combat] {Outcome} time={Clock.Elapsed:0.0}s hp={Health.Current}/{Health.Max} " +
                           $"best_combo={Combo.Best} interrupts={Interrupts} drains={Drains} tunnels={Tunnels}");

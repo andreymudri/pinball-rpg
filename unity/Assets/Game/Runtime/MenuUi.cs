@@ -51,6 +51,9 @@ namespace PinballRpg.Runtime
             centered = new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.MiddleCenter, wordWrap = true };
         }
 
+        // Only GUI.* calls are used, so skip IMGUI's extra Layout pass every event.
+        void Awake() => useGUILayout = false;
+
         void OnGUI()
         {
             if (Root == null || Root.Profile == null) return;
