@@ -63,6 +63,14 @@ namespace PinballRpg.EditorTools
                 if (exitWhenDone) EditorApplication.Exit(2);
                 return;
             }
+            // Remember what the project had, so the release build leaves ProjectSettings.asset unchanged.
+            bool prevCustom = PlayerSettings.Android.useCustomKeystore;
+            string prevStore = PlayerSettings.Android.keystoreName;
+            string prevAlias = PlayerSettings.Android.keyaliasName;
+            int prevCode = PlayerSettings.Android.bundleVersionCode;
+            var prevTarget = PlayerSettings.Android.targetSdkVersion;
+            bool prevBundle = EditorUserBuildSettings.buildAppBundle;
+
             PlayerSettings.Android.useCustomKeystore = true;
             PlayerSettings.Android.keystoreName = keystore;
             PlayerSettings.Android.keystorePass = storePass;
@@ -79,13 +87,18 @@ namespace PinballRpg.EditorTools
             }
             finally
             {
-                // Clear the key settings so later dev builds don't use the upload key and the
-                // keystore path isn't saved into ProjectSettings.
+                // Passwords are never saved; the path, alias, version code and target SDK go back
+                // to what the project had, so the build leaves no diff and later builds don't sign
+                // with the upload key.
                 PlayerSettings.Android.keystorePass = "";
                 PlayerSettings.Android.keyaliasPass = "";
-                PlayerSettings.Android.keystoreName = "";
-                PlayerSettings.Android.keyaliasName = "";
-                PlayerSettings.Android.useCustomKeystore = false;
+                PlayerSettings.Android.keystoreName = prevStore;
+                PlayerSettings.Android.keyaliasName = prevAlias;
+                PlayerSettings.Android.useCustomKeystore = prevCustom;
+                PlayerSettings.Android.bundleVersionCode = prevCode;
+                PlayerSettings.Android.targetSdkVersion = prevTarget;
+                EditorUserBuildSettings.buildAppBundle = prevBundle;
+                AssetDatabase.SaveAssets();
             }
             if (exitWhenDone) EditorApplication.Exit(ok ? 0 : 1);
         }
