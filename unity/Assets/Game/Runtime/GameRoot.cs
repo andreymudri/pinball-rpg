@@ -76,6 +76,8 @@ namespace PinballRpg.Runtime
 
         public int LimitBreakOf(string id) => ProfileRules.Find(Profile, id)?.limitBreak ?? 0;
 
+        public int LevelOf(string id) => Mathf.Max(1, ProfileRules.Find(Profile, id)?.level ?? 1);
+
         public List<CharacterDef> PartyDefs() =>
             Profile.party.Select(Character).Where(c => c != null).ToList();
 
@@ -127,7 +129,7 @@ namespace PinballRpg.Runtime
             fight.party = party.ToArray();
 
             director = new GameObject("Combat").AddComponent<CombatDirector>();
-            director.Begin(fight, c => LimitBreakOf(c.id));
+            director.Begin(fight, c => ProfileRules.UnitStatMultiplier(ProfileRules.Find(Profile, c.id)));
             director.Finished += OnFightFinished;
             var fx = director.gameObject.AddComponent<FxSystem>();
             fx.Init(cam);
@@ -175,10 +177,21 @@ namespace PinballRpg.Runtime
             int reward = RewardRules.ForFight(outcome, firstClear, hpFraction);
             Sfx.Play(outcome == CombatOutcome.Victory ? Sfx.Cue.Victory : Sfx.Cue.Defeat, 0.9f, 0f);
             ProfileRules.Earn(Profile, reward);
+
+            // Every party member in the fight gets the same XP.
+            int xp = LevelRules.XpForFight(outcome, Stages.IndexOf(fightStage));
+            var levelUps = new List<string>();
+            foreach (var m in director.Party)
+            {
+                var unit = ProfileRules.Find(Profile, m.Def.id);
+                int gained = LevelRules.AddXp(unit, xp);
+                if (gained > 0) levelUps.Add($"{m.Def.displayName} Lv {unit.level}");
+            }
             if (firstClear) Profile.clearedStages.Add(stageId);
             ProfileStore.Save(Profile);
             advanceOnHome |= firstClear;
-            hud.ResultExtra = $"+{reward} glimmer{(firstClear ? " (first clear!)" : "")}   total {Profile.glimmer}";
+            hud.ResultExtra = $"+{reward} glimmer{(firstClear ? " (first clear!)" : "")}   +{xp} XP" +
+                              (levelUps.Count > 0 ? $"\nLevel up: {string.Join(", ", levelUps)}" : "");
             Debug.Log($"[profile] reward={reward} first_clear={firstClear} glimmer={Profile.glimmer}");
         }
 

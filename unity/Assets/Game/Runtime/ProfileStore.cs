@@ -28,7 +28,7 @@ namespace PinballRpg.Runtime
                 try
                 {
                     var p = JsonUtility.FromJson<ProfileData>(File.ReadAllText(path));
-                    if (p != null && p.version >= 1 && p.version <= ProfileData.CurrentVersion) return p;
+                    if (ProfileRules.Migrate(p)) return p;   // also upgrades older saves in place
                     Debug.LogError($"[profile] Unsupported profile version {p?.version}; starting a new profile.");
                 }
                 catch (Exception e)

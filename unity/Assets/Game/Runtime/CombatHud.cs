@@ -241,8 +241,8 @@ namespace PinballRpg.Runtime
             PlaceCenter(title.rectTransform, 0, -120, W, 80);
             stats = MakeText(panel.rectTransform, "Stats", 22, TextAnchor.MiddleCenter);
             PlaceCenter(stats.rectTransform, 0, -40, W, 30);
-            extra = MakeText(panel.rectTransform, "Extra", 22, TextAnchor.MiddleCenter);
-            PlaceCenter(extra.rectTransform, 0, -8, W, 30);
+            extra = MakeText(panel.rectTransform, "Extra", 22, TextAnchor.UpperCenter);
+            PlaceCenter(extra.rectTransform, 0, -4, W, 60);   // room for a level-up line
             return panel.gameObject;
         }
 
@@ -251,9 +251,9 @@ namespace PinballRpg.Runtime
         {
             var rt = (RectTransform)panel.transform;
             var a = MakeButton(rt, left, left, 22, Color.white, onLeft);
-            PlaceCenter((RectTransform)a.button.transform, W / 2 - 250, 30, 240, 80);
+            PlaceCenter((RectTransform)a.button.transform, W / 2 - 250, 70, 240, 80);
             var b = MakeButton(rt, right, right, 22, Color.white, onRight);
-            PlaceCenter((RectTransform)b.button.transform, W / 2 + 10, 30, 240, 80);
+            PlaceCenter((RectTransform)b.button.transform, W / 2 + 10, 70, 240, 80);
         }
 
         Text MakeText(RectTransform parent, string name, int size, TextAnchor anchor)
