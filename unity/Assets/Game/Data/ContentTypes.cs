@@ -51,6 +51,8 @@ namespace PinballRpg.Data
                 case AbilityKind.DamageReduction: return $"party takes {pct}% less damage";
                 case AbilityKind.GaugeBoost: return $"own skill gauge fills {pct}% faster";
                 case AbilityKind.StartCharged: return $"starts with the skill {pct}% charged";
+                case AbilityKind.PartyHp: return $"party max HP +{pct}%";
+                case AbilityKind.PartyAttack: return $"party attack +{pct}%";
                 default: return "none";
             }
         }

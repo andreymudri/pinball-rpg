@@ -50,5 +50,16 @@ namespace PinballRpg.Tests
             Assert.That(AbilityRules.StartingGauge(new Ability(AbilityKind.StartCharged, 3f)), Is.EqualTo(1f));
             Assert.That(AbilityRules.StartingGauge(new Ability(AbilityKind.GaugeBoost, 0.5f)), Is.EqualTo(0f));
         }
+    
+        [Test]
+        public void LeaderAbility_JoinsThePartyAndScalesHpAndAttack()
+        {
+            var passives = new[] { new Ability(AbilityKind.PartyHp, 0.1f), new Ability(AbilityKind.None, 0f) };
+            var inEffect = AbilityRules.InEffect(passives, new Ability(AbilityKind.PartyHp, 0.2f));
+            Assert.That(inEffect.Count, Is.EqualTo(3));
+            Assert.That(AbilityRules.HpMultiplier(inEffect), Is.EqualTo(1.3f).Within(1e-5));
+            Assert.That(AbilityRules.AttackMultiplier(inEffect), Is.EqualTo(1f));
+            Assert.That(AbilityRules.InEffect(passives, default).Count, Is.EqualTo(2));
+        }
     }
 }

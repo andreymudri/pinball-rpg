@@ -13,8 +13,18 @@ edit-mode tests. Numbers live in data assets (`PhysicsTuning`, `CharacterDef`, `
 ## Party
 
 - 3 characters share **one HP pool** (the sum of their max HP).
-- Base hit damage is the party's average `attack`, multiplied by the combo bonus and by any power multiplier.
-- Every enemy hit adds 1 to **each** character's skill gauge. A full gauge lets you tap that character's skill.
+- **Slot 1 is the leader.** The leader is the main ball (drawn in the leader's color), and the leader's
+  **leader ability** is in effect on top of every hero's passive ability.
+- The other two heroes are **follower balls**: smaller ghosts that replay the main ball's trail 0.12 s and
+  0.24 s behind it (`Core/TrailBalls.cs`). They have no physics. A follower hits an enemy when it reaches
+  where the main ball touched it, at most once per pass (0.3 s cooldown per follower and enemy).
+  Followers vanish when the main ball drains and come back with it. One leader hit can become up to 3 hits.
+- Hit damage uses the hitting ball's hero: the leader at full `attack`, a follower at 50% of its own hero's
+  `attack`, then the combo bonus, the power multiplier and ability bonuses.
+- Every hit, from any ball, adds 1 to the combo.
+- A hit adds 1 to the hitting hero's skill gauge and 0.25 to each other hero's. A full gauge lets you tap
+  that character's skill.
+- While a power flip is active, follower hits also break barriers and interrupt windups.
   - `DamageAllEnemies` ignores barriers.
   - `PowerBoost` grants the top power multiplier for the skill's duration.
   - `HealParty` restores HP. It can't revive a defeated party.
@@ -34,6 +44,10 @@ Party-wide bonuses from different members add up.
 | `StartCharged` | this character's gauge starts X% full | own |
 
 Skill damage gets combo and boss bonuses, but not power-hit bonuses.
+
+Each hero also has a **leader ability**, in effect only while that hero is in slot 1. Leader abilities use
+the same kinds plus two party-wide ones: `PartyHp` (+X% max HP) and `PartyAttack` (+X% attack for every hero).
+Each hero differs in skill, passive ability and leader ability.
 
 ## Combo
 

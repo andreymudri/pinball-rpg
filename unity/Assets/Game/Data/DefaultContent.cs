@@ -36,37 +36,52 @@ namespace PinballRpg.Data
             r.name = "Roster";
             r.characters = new List<CharacterDef>
             {
-                WithAbility(Styled(Character("vanguard", "Vanguard", new Color(0.3f, 0.55f, 0.95f), 400, 8f, 12f, Heal("Rally", 150f), 3),
+                WithLeader(WithAbility(Styled(Character("vanguard", "Vanguard", new Color(0.3f, 0.55f, 0.95f), 400, 8f, 12f, Heal("Rally", 150f), 3),
                     "Shieldbearer", PortraitShape.Shield, "A town guard who volunteered for the arena because nobody else would."),
                     "Bulwark", AbilityKind.DamageReduction, 0.1f),
-                WithAbility(Styled(Character("arcanist", "Arcanist", new Color(0.65f, 0.4f, 0.9f), 250, 14f, 20f, Blast("Starfall", 90f), 3),
+                    "Hold the Line", AbilityKind.PartyHp, 0.2f),
+                WithLeader(WithAbility(Styled(Character("arcanist", "Arcanist", new Color(0.65f, 0.4f, 0.9f), 250, 14f, 20f, Blast("Starfall", 90f), 3),
                     "Spark mage", PortraitShape.Star, "Studies how the ball's momentum can be turned into raw light."),
                     "Quick Study", AbilityKind.GaugeBoost, 0.2f),
-                WithAbility(Styled(Character("ranger", "Ranger", new Color(0.35f, 0.8f, 0.45f), 300, 10f, 30f, Boost("Overdrive", 3f), 3),
+                    "Spark Chain", AbilityKind.ComboDamage, 0.25f, 10),
+                WithLeader(WithAbility(Styled(Character("ranger", "Ranger", new Color(0.35f, 0.8f, 0.45f), 300, 10f, 30f, Boost("Overdrive", 3f), 3),
                     "Scout", PortraitShape.Triangle, "Reads every rebound before it happens."),
                     "Sure Shot", AbilityKind.PowerDamage, 0.2f),
+                    "Called Shot", AbilityKind.PowerDamage, 0.3f),
 
-                WithAbility(Styled(Character("sorrel", "Sorrel", new Color(0.95f, 0.6f, 0.3f), 480, 10f, 16f, Heal("Ember Mend", 240f), 4),
+                WithLeader(WithAbility(Styled(Character("sorrel", "Sorrel", new Color(0.95f, 0.6f, 0.3f), 480, 10f, 16f, Heal("Ember Mend", 240f), 4),
                     "Field medic", PortraitShape.Circle, "Carries a lantern that warms wounds closed."),
                     "Warm Hearth", AbilityKind.DamageReduction, 0.15f),
-                WithAbility(Styled(Character("kestrel", "Kestrel", new Color(0.4f, 0.75f, 0.9f), 330, 13f, 24f, Boost("Tailwind", 4.5f), 4),
+                    "Lantern Ward", AbilityKind.PartyHp, 0.3f),
+                WithLeader(WithAbility(Styled(Character("kestrel", "Kestrel", new Color(0.4f, 0.75f, 0.9f), 330, 13f, 24f, Boost("Tailwind", 4.5f), 4),
                     "Skyrunner", PortraitShape.Diamond, "Rides the updraft off every flipper."),
                     "Head Start", AbilityKind.StartCharged, 0.4f),
-                WithAbility(Styled(Character("quillon", "Quillon", new Color(0.85f, 0.85f, 0.5f), 300, 16f, 22f, Blast("Ink Barrage", 150f), 4),
+                    "Formation Flight", AbilityKind.PartyAttack, 0.15f),
+                WithLeader(WithAbility(Styled(Character("quillon", "Quillon", new Color(0.85f, 0.85f, 0.5f), 300, 16f, 22f, Blast("Ink Barrage", 150f), 4),
                     "Archivist", PortraitShape.Hexagon, "Writes down every enemy's weakness, then throws the pages."),
                     "Footnotes", AbilityKind.ComboDamage, 0.2f, 20),
+                    "Annotated Weakness", AbilityKind.BossDamage, 0.3f),
 
-                WithAbility(Styled(Character("halcyon", "Halcyon", new Color(0.3f, 0.85f, 0.8f), 420, 20f, 26f, Blast("Tidebreak", 260f), 5),
+                WithLeader(WithAbility(Styled(Character("halcyon", "Halcyon", new Color(0.3f, 0.85f, 0.8f), 420, 20f, 26f, Blast("Tidebreak", 260f), 5),
                     "Stormcaller", PortraitShape.Hexagon, "Calm until the combo counter passes fifty."),
                     "Rising Tide", AbilityKind.ComboDamage, 0.3f, 50),
-                WithAbility(Styled(Character("corvina", "Corvina", new Color(0.55f, 0.3f, 0.6f), 380, 18f, 28f, Boost("Night Surge", 6f), 5),
+                    "High Tide", AbilityKind.ComboDamage, 0.5f, 50),
+                WithLeader(WithAbility(Styled(Character("corvina", "Corvina", new Color(0.55f, 0.3f, 0.6f), 380, 18f, 28f, Boost("Night Surge", 6f), 5),
                     "Duskblade", PortraitShape.Diamond, "Strikes hardest when the ball is moving fastest."),
                     "Night Edge", AbilityKind.PowerDamage, 0.35f),
-                WithAbility(Styled(Character("aurel", "Aurel", new Color(1f, 0.82f, 0.35f), 560, 15f, 22f, Heal("Dawn Vow", 420f), 5),
+                    "Moonless Strike", AbilityKind.PowerDamage, 0.5f),
+                WithLeader(WithAbility(Styled(Character("aurel", "Aurel", new Color(1f, 0.82f, 0.35f), 560, 15f, 22f, Heal("Dawn Vow", 420f), 5),
                     "Sunward knight", PortraitShape.Shield, "Has never let a party fall while standing."),
                     "Giantslayer", AbilityKind.BossDamage, 0.25f),
+                    "Dawn Aegis", AbilityKind.DamageReduction, 0.25f),
             };
             return r;
+        }
+
+        static CharacterDef WithLeader(CharacterDef c, string name, AbilityKind kind, float amount, int threshold = 0)
+        {
+            c.leaderAbility = new AbilityDef { displayName = name, kind = kind, amount = amount, threshold = threshold };
+            return c;
         }
 
         static CharacterDef WithAbility(CharacterDef c, string name, AbilityKind kind, float amount, int threshold = 0)

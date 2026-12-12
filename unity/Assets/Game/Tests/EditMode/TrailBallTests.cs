@@ -1,0 +1,70 @@
+using NUnit.Framework;
+using PinballRpg.Core;
+
+namespace PinballRpg.Tests
+{
+    public class TrailBallTests
+    {
+        [Test]
+        public void Trail_InterpolatesBetweenSamples()
+        {
+            var trail = new Trail(8);
+            trail.Record(0f, 0f, 0f);
+            trail.Record(1f, 10f, 20f);
+            Assert.That(trail.TrySample(0.5f, out var x, out var y), Is.True);
+            Assert.That(x, Is.EqualTo(5f).Within(1e-4));
+            Assert.That(y, Is.EqualTo(10f).Within(1e-4));
+        }
+
+        [Test]
+        public void Trail_CannotSampleBeforeItsOldestPoint()
+        {
+            var trail = new Trail(8);
+            Assert.That(trail.TrySample(0f, out _, out _), Is.False);
+            trail.Record(1f, 0f, 0f);
+            Assert.That(trail.TrySample(0.9f, out _, out _), Is.False);
+            trail.Clear();
+            Assert.That(trail.Count, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Trail_DropsOldestWhenFullAndIgnoresOutOfOrderSamples()
+        {
+            var trail = new Trail(3);
+            for (int i = 0; i < 5; i++) trail.Record(i, i, 0f);
+            trail.Record(3f, 99f, 99f);   // not newer than the last sample: ignored
+            Assert.That(trail.Count, Is.EqualTo(3));
+            Assert.That(trail.TrySample(1.5f, out _, out _), Is.False);
+            Assert.That(trail.TrySample(3.5f, out var x, out _), Is.True);
+            Assert.That(x, Is.EqualTo(3.5f).Within(1e-4));
+        }
+
+        [Test]
+        public void Followers_HitForHalfAndChargeTheirOwnGaugeMost()
+        {
+            Assert.That(FollowerRules.BallAttack(20f, true), Is.EqualTo(20f));
+            Assert.That(FollowerRules.BallAttack(20f, false), Is.EqualTo(10f));
+            Assert.That(FollowerRules.GaugeFor(1, 1), Is.EqualTo(1f));
+            Assert.That(FollowerRules.GaugeFor(0, 1), Is.EqualTo(0.25f));
+            Assert.That(FollowerRules.Delay(1), Is.GreaterThan(FollowerRules.Delay(0)));
+        }
+
+        [Test]
+        public void Followers_ReachWhereTheLeaderTouched()
+        {
+            // Leader radius 18 touching an enemy of radius 40 has its center 58 px away.
+            Assert.That(FollowerRules.Touches(58f, 0f, 18f, 0f, 0f, 40f), Is.True);
+            Assert.That(FollowerRules.Touches(70f, 0f, 18f, 0f, 0f, 40f), Is.False);
+        }
+
+        [Test]
+        public void HitGate_CountsAPassOnce()
+        {
+            var gate = new HitGate(0.3f);
+            Assert.That(gate.TryHit(1, 7, 0f), Is.True);
+            Assert.That(gate.TryHit(1, 7, 0.1f), Is.False);
+            Assert.That(gate.TryHit(2, 7, 0.1f), Is.True);
+            Assert.That(gate.TryHit(1, 7, 0.35f), Is.True);
+        }
+    }
+}
