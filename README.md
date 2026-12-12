@@ -46,6 +46,7 @@ All gameplay values are in field pixels (720x1280, y down). `PxSpace` converts t
 
    Either one writes `build/android/pinball-rpg.apk` (arm64, IL2CPP) and prints the `adb install` command.
    The old bake-off build is still available: `-executeMethod ProtoBuild.Android`.
+6. Play Store release (signed `.aab`): see [docs/release.md](docs/release.md).
 
 Input uses the legacy Input Manager. If Player Settings > Active Input Handling is set to "Input System Package (New)"
 only, set it to **Both**.

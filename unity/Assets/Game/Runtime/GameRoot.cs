@@ -125,6 +125,7 @@ namespace PinballRpg.Runtime
         public void EndBattle()
         {
             if (director == null) return;
+            director.ReleaseRuntimeAssets();
             Destroy(director.gameObject);
             director = null;
             hud = null;
