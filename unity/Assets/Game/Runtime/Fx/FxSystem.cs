@@ -166,33 +166,42 @@ namespace PinballRpg.Runtime
 
         public void Hit(Vector2 positionPx, Color color, int damage, bool powered)
         {
+            Sfx.Play(powered ? Sfx.Cue.PowerHit : Sfx.Cue.Hit, powered ? 0.9f : 0.55f, 0.12f);
             Burst(positionPx, color, powered ? 28 : 12);
             AddNumber(positionPx, damage > 0 ? damage.ToString() : "0", powered ? new Color(1f, 0.55f, 0.2f) : Color.white, powered ? 1.4f : 1f);
             if (powered) Shake(0.25f);
         }
 
-        public void Blocked(Vector2 positionPx) => AddNumber(positionPx, "BLOCK", new Color(0.6f, 0.9f, 1f), 0.9f);
+        public void Blocked(Vector2 positionPx)
+        {
+            Sfx.Play(Sfx.Cue.Blocked, 0.6f);
+            AddNumber(positionPx, "BLOCK", new Color(0.6f, 0.9f, 1f), 0.9f);
+        }
 
         public void Interrupted(Vector2 positionPx)
         {
+            Sfx.Play(Sfx.Cue.Break, 0.9f);
             AddNumber(positionPx + new Vector2(0, -40), "BREAK!", new Color(1f, 0.95f, 0.4f), 1.3f);
             Burst(positionPx, new Color(1f, 0.95f, 0.4f), 30);
         }
 
         public void Kill(Vector2 positionPx, Color color, bool boss)
         {
+            Sfx.Play(boss ? Sfx.Cue.BossKill : Sfx.Cue.Kill, boss ? 1f : 0.7f);
             Burst(positionPx, color, boss ? 150 : 40);
             Shake(boss ? 0.8f : 0.3f);
         }
 
         public void PartyHit(int amount)
         {
+            Sfx.Play(Sfx.Cue.PartyHit, 0.8f, 0f);
             Shake(Mathf.Clamp01(0.2f + amount / 150f));
             AddNumber(new Vector2(PxSpace.FieldWidth / 2f, 150f), $"-{amount}", new Color(1f, 0.3f, 0.3f), 1.6f);
         }
 
         public void Shockwave()
         {
+            Sfx.Play(Sfx.Cue.Shockwave, 1f, 0f);
             Shake(0.6f);
             for (int i = 0; i < 24; i++)
             {
@@ -203,6 +212,7 @@ namespace PinballRpg.Runtime
 
         public void Skill(string characterName, string skillName, Color color)
         {
+            Sfx.Play(Sfx.Cue.Skill, 0.8f, 0f);
             ActiveCutIn = new CutIn { Title = skillName, Subtitle = characterName, Color = color };
             Shake(0.3f);
         }

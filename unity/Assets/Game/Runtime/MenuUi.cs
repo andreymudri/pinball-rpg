@@ -15,7 +15,7 @@ namespace PinballRpg.Runtime
     /// Disabling the component (during a fight) hides the canvas.
     public class MenuUi : MonoBehaviour
     {
-        enum Screen { Home, Summon, Collection, Party }
+        enum Screen { Home, Summon, Collection, Party, Settings }
 
         public GameRoot Root;
 
@@ -95,12 +95,12 @@ namespace PinballRpg.Runtime
             page = MakeRect(canvas, "Page");
             PlaceBand(page, 20, 20, 80, 120);
 
-            string[] tabs = { "Home", "Summon", "Collection", "Party" };
+            string[] tabs = { "Home", "Summon", "Collection", "Party", "Settings" };
             float tw = (W - 40) / tabs.Length;
             for (int i = 0; i < tabs.Length; i++)
             {
                 var s = (Screen)i;
-                var b = MakeButton(canvas, "Tab" + tabs[i], tabs[i], 20, () => Go(s));
+                var b = MakeButton(canvas, "Tab" + tabs[i], tabs[i], 18, () => { Sfx.Play(Sfx.Cue.Click, 0.5f, 0f); Go(s); });
                 PlaceBottom((RectTransform)b.transform, 20 + i * tw, 20, tw - 8, 90);
                 tabImages.Add((Image)b.targetGraphic);
             }
@@ -149,6 +149,7 @@ namespace PinballRpg.Runtime
                 case Screen.Summon: BuildSummon(); break;
                 case Screen.Collection: BuildCollection(); break;
                 case Screen.Party: BuildParty(); break;
+                case Screen.Settings: BuildSettings(); break;
             }
             if (detail != null) BuildDetail(detail);
         }
@@ -318,6 +319,42 @@ namespace PinballRpg.Runtime
                 Toast(Root.SetParty(partyDraft) ? "Party saved." : "That party isn't valid.");
             }, interactable: partyDraft.Count > 0, style: FontStyle.Bold);
             PlaceBottom((RectTransform)save.transform, 60, 10, W - 160, 100);
+        }
+
+        void BuildSettings()
+        {
+            float aw = W - 40;
+            PlaceTop(MakeText(page, "Title", "Settings", 40, TextAnchor.MiddleCenter, FontStyle.Bold).rectTransform, 0, 10, aw, 50);
+
+            PlaceTop(MakeText(page, "SoundLabel", "Sound", 26, TextAnchor.MiddleLeft).rectTransform, 20, 100, 300, 80);
+            var sound = MakeButton(page, "Sound", GameSettings.SoundOn ? "ON" : "OFF", 26, () =>
+            {
+                GameSettings.SoundOn = !GameSettings.SoundOn;
+                Sfx.Play(Sfx.Cue.Click, 0.6f, 0f);
+                Rebuild();
+            });
+            PlaceTop((RectTransform)sound.transform, aw - 220, 100, 220, 80);
+
+            PlaceTop(MakeText(page, "VolumeLabel", $"Volume  {Mathf.RoundToInt(GameSettings.Volume * 100)}%", 26,
+                TextAnchor.MiddleLeft).rectTransform, 20, 200, 320, 80);
+            var down = MakeButton(page, "VolumeDown", "-", 30, () => { GameSettings.Volume -= 0.1f; Sfx.Play(Sfx.Cue.Hit, 0.8f, 0f); Rebuild(); },
+                interactable: GameSettings.Volume > 0.001f);
+            PlaceTop((RectTransform)down.transform, aw - 220, 200, 100, 80);
+            var up = MakeButton(page, "VolumeUp", "+", 30, () => { GameSettings.Volume += 0.1f; Sfx.Play(Sfx.Cue.Hit, 0.8f, 0f); Rebuild(); },
+                interactable: GameSettings.Volume < 0.999f);
+            PlaceTop((RectTransform)up.transform, aw - 100, 200, 100, 80);
+
+            PlaceTop(MakeText(page, "DevLabel", "Developer stats in fights\n(FPS, stress tests)", 20, TextAnchor.MiddleLeft,
+                wrap: true).rectTransform, 20, 300, 400, 80);
+            var dev = MakeButton(page, "DevStats", GameSettings.DevStats ? "ON" : "OFF", 26, () =>
+            {
+                GameSettings.DevStats = !GameSettings.DevStats;
+                Rebuild();
+            });
+            PlaceTop((RectTransform)dev.transform, aw - 220, 300, 220, 80);
+
+            PlaceTop(MakeText(page, "Version", $"Version {Application.version}", 16, TextAnchor.MiddleCenter).rectTransform,
+                0, 420, aw, 30);
         }
 
         // ---- widgets ----------------------------------------------------------------
