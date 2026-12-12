@@ -32,6 +32,36 @@ namespace PinballRpg.Runtime
 
         string SessionMinText() => Perf.SessionMinFps < 10000f ? Perf.SessionMinFps.ToString("0") : "-";
 
+        // Styles are built once. Every distinct font size makes Unity rasterize the font again into
+        // its dynamic atlas, so damage numbers use a few fixed sizes and get their pop from a
+        // matrix scale instead of a new font size every frame.
+        static readonly int[] NumberSizes = { 24, 30, 38, 44 };
+        GUIStyle label, small, smallBtn, bigBtn, center, title, cutTitle;
+        GUIStyle[] numberStyles;
+
+        void EnsureStyles()
+        {
+            if (label != null) return;
+            label = new GUIStyle(GUI.skin.label) { fontSize = 20 };
+            small = new GUIStyle(GUI.skin.label) { fontSize = 16 };
+            smallBtn = new GUIStyle(GUI.skin.button) { fontSize = 18 };
+            bigBtn = new GUIStyle(GUI.skin.button) { fontSize = 22 };
+            center = new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
+            title = new GUIStyle(GUI.skin.label) { fontSize = 48, alignment = TextAnchor.MiddleCenter };
+            cutTitle = new GUIStyle(title) { fontSize = 44 };
+            numberStyles = new GUIStyle[NumberSizes.Length];
+            for (int i = 0; i < NumberSizes.Length; i++)
+                numberStyles[i] = new GUIStyle(center) { fontSize = NumberSizes[i] };
+        }
+
+        GUIStyle NumberStyle(float scale)
+        {
+            int want = Mathf.RoundToInt(26 * scale);
+            for (int i = 0; i < NumberSizes.Length; i++)
+                if (want <= NumberSizes[i]) return numberStyles[i];
+            return numberStyles[NumberSizes.Length - 1];
+        }
+
         void OnGUI()
         {
             var d = Director;
@@ -39,12 +69,7 @@ namespace PinballRpg.Runtime
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, Vector3.one * GuiScale);
             float gh = GuiHeight;
 
-            var label = new GUIStyle(GUI.skin.label) { fontSize = 20 };
-            var small = new GUIStyle(GUI.skin.label) { fontSize = 16 };
-            var smallBtn = new GUIStyle(GUI.skin.button) { fontSize = 18 };
-            var bigBtn = new GUIStyle(GUI.skin.button) { fontSize = 22 };
-            var center = new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
-            var title = new GUIStyle(GUI.skin.label) { fontSize = 48, alignment = TextAnchor.MiddleCenter };
+            EnsureStyles();
             var prevColor = GUI.color;
 
             // Top bar: stage, wave, timer, party HP
@@ -70,8 +95,9 @@ namespace PinballRpg.Runtime
             // Dev stats and toggles
             if (ShowDevStats)
             {
-                GUI.Label(new Rect(40, 104, 480, 80),
+                GUI.Label(new Rect(40, 104, 480, 100),
                     $"FPS {Perf.SmoothedFps:0} (min5s {Perf.WindowMinFps:0}, min {SessionMinText()})  parts {Fx.ParticleCount}\n" +
+                    $"slow {Perf.SlowFrames}  hitch {Perf.HitchFrames} / {Perf.FramesCounted}  worst {Perf.WorstFrameMs:0}ms\n" +
                     $"speed {d.Ball.VelocityPx.magnitude:0} (max {d.MaxSpeedPx:0})\n" +
                     $"hits {d.Hits}  best {d.Combo.Best}  interrupts {d.Interrupts}  drains {d.Drains}  TUNNELS {d.Tunnels}", small);
                 if (GUI.Button(new Rect(540, 30, 150, 50), $"Stress: {(d.StressMode ? "ON" : "off")}", smallBtn))
@@ -144,11 +170,15 @@ namespace PinballRpg.Runtime
                     float k = n.Age / FxSystem.NumberLifetime;
                     Vector3 sp = cam.WorldToScreenPoint(PxSpace.ToWorld(n.PositionPx));
                     var gp = new Vector2(sp.x / GuiScale, (Screen.height - sp.y) / GuiScale - 60f * k);
-                    var style = new GUIStyle(center) { fontSize = Mathf.RoundToInt(26 * n.Scale * (k < 0.15f ? 1f + (0.15f - k) * 3f : 1f)) };
+                    var style = NumberStyle(n.Scale);
+                    float pop = k < 0.15f ? 1f + (0.15f - k) * 3f : 1f;
+                    var saved = GUI.matrix;
+                    if (pop > 1f) GUIUtility.ScaleAroundPivot(new Vector2(pop, pop), gp * GuiScale);
                     GUI.color = new Color(0, 0, 0, 0.6f * (1f - k));
                     GUI.Label(new Rect(gp.x - 98, gp.y - 18, 200, 40), n.Text, style);
                     GUI.color = new Color(n.Color.r, n.Color.g, n.Color.b, 1f - k * k);
                     GUI.Label(new Rect(gp.x - 100, gp.y - 20, 200, 40), n.Text, style);
+                    GUI.matrix = saved;
                 }
                 GUI.color = prevColor;
             }
@@ -164,7 +194,7 @@ namespace PinballRpg.Runtime
                 GUI.color = new Color(cut.Color.r, cut.Color.g, cut.Color.b, 0.85f);
                 GUI.DrawTexture(new Rect(x, y, PxSpace.FieldWidth, 120), SpriteFactory.White);
                 GUI.color = prevColor;
-                GUI.Label(new Rect(x, y + 8, PxSpace.FieldWidth, 60), cut.Title, new GUIStyle(title) { fontSize = 44 });
+                GUI.Label(new Rect(x, y + 8, PxSpace.FieldWidth, 60), cut.Title, cutTitle);
                 GUI.Label(new Rect(x, y + 70, PxSpace.FieldWidth, 36), cut.Subtitle, center);
             }
 
