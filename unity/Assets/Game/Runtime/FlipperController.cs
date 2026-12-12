@@ -60,7 +60,9 @@ namespace PinballRpg.Runtime
 
         public void Flip()
         {
-            if (state == State.Rest || state == State.Down) state = State.Up;
+            if (state != State.Rest && state != State.Down) return;
+            state = State.Up;
+            Sfx.Play(Sfx.Cue.Flip, 0.35f, 0.08f);
         }
 
         void FixedUpdate()

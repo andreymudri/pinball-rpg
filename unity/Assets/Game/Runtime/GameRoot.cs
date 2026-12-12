@@ -65,6 +65,7 @@ namespace PinballRpg.Runtime
             SelectedStage = StageRules.FurthestUnlocked(StageIds(), Profile.clearedStages);
 
             SetupCamera();
+            Sfx.Init(gameObject);
             menu = gameObject.AddComponent<MenuUi>();
             menu.Root = this;
         }
@@ -135,6 +136,7 @@ namespace PinballRpg.Runtime
             perf.Fx = fx;
             perf.Director = director;
             hud = director.gameObject.AddComponent<CombatHud>();
+            hud.ShowDevStats = GameSettings.DevStats;
             hud.Director = director;
             hud.Fx = fx;
             hud.Perf = perf;
@@ -171,6 +173,7 @@ namespace PinballRpg.Runtime
             bool firstClear = outcome == CombatOutcome.Victory && !Profile.clearedStages.Contains(stageId);
             float hpFraction = (float)director.Health.Current / director.Health.Max;
             int reward = RewardRules.ForFight(outcome, firstClear, hpFraction);
+            Sfx.Play(outcome == CombatOutcome.Victory ? Sfx.Cue.Victory : Sfx.Cue.Defeat, 0.9f, 0f);
             ProfileRules.Earn(Profile, reward);
             if (firstClear) Profile.clearedStages.Add(stageId);
             ProfileStore.Save(Profile);
