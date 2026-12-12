@@ -91,6 +91,8 @@ namespace PinballRpg.Runtime
         readonly Dictionary<Collider2D, EnemyUnit> enemyByCollider = new Dictionary<Collider2D, EnemyUnit>();
         PhysicsTuning t;
         float baseDamage, stressTimer, nextWaveTimer = -1f;
+        readonly List<Ability> partyAbilities = new List<Ability>();
+        float damageTakenMult = 1f;
 
         /// `statMultiplierOf` (optional) returns a character's stat multiplier (limit break and level).
         public void Begin(CombatSetup setup, System.Func<CharacterDef, float> statMultiplierOf = null)
@@ -112,7 +114,15 @@ namespace PinballRpg.Runtime
             PowerInput.Released += OnPowerFlip;
 
             var members = setup.party.Where(c => c != null).ToList();
-            foreach (var c in members) Party.Add(new PartyMember { Def = c, Gauge = new SkillGauge(c.skillGaugeNeed) });
+            foreach (var c in members)
+            {
+                var m = new PartyMember { Def = c, Gauge = new SkillGauge(c.skillGaugeNeed) };
+                var own = c.ability != null ? c.ability.ToCore() : default;
+                m.Gauge.Add(c.skillGaugeNeed * AbilityRules.StartingGauge(own));
+                partyAbilities.Add(own);
+                Party.Add(m);
+            }
+            damageTakenMult = AbilityRules.DamageTakenMultiplier(partyAbilities);
             float Mult(CharacterDef c) => statMultiplierOf != null ? statMultiplierOf(c) : 1f;
             Health = new PartyHealth(Mathf.Max(1, Mathf.RoundToInt(members.Sum(c => c.maxHp * Mult(c)))));
             baseDamage = members.Count > 0 ? members.Average(c => c.attack * Mult(c)) : 10f;
@@ -166,9 +176,10 @@ namespace PinballRpg.Runtime
             switch (action.Kind)
             {
                 case EnemyActionKind.Attack:
-                    Health.Damage(Mathf.RoundToInt(action.Amount));
+                    int taken = Mathf.RoundToInt(action.Amount * damageTakenMult);
+                    Health.Damage(taken);
                     DamageFlash = 1f;
-                    if (Fx != null) Fx.PartyHit(Mathf.RoundToInt(action.Amount));
+                    if (Fx != null) Fx.PartyHit(taken);
                     break;
                 case EnemyActionKind.Barrier:
                     source.RaiseBarrier(action.Amount);
@@ -270,7 +281,7 @@ namespace PinballRpg.Runtime
             if (!enemyByCollider.TryGetValue(other, out var e) || !e.Alive) return;
             Hits++;
             Combo.Hit();
-            foreach (var m in Party) m.Gauge.Add(1f);
+            foreach (var m in Party) m.Gauge.Add(AbilityRules.GaugeGain(m.Def.ability != null ? m.Def.ability.ToCore() : default));
 
             if (Powered)
             {
@@ -281,7 +292,8 @@ namespace PinballRpg.Runtime
                 }
                 if (e.BarrierUp) e.BreakBarrier();
             }
-            int dmg = CombatMath.HitDamage(baseDamage, Combo.Count, PowerMultiplier);
+            float abilityMult = AbilityRules.DamageMultiplier(partyAbilities, Combo.Count, Powered, e.Def.isBoss);
+            int dmg = CombatMath.HitDamage(baseDamage * abilityMult, Combo.Count, PowerMultiplier);
             int dealt = EnemyRules.DamageThroughBarrier(dmg, e.BarrierUp, Powered);
             if (Fx != null)
             {
@@ -337,11 +349,13 @@ namespace PinballRpg.Runtime
             {
                 case SkillKind.DamageAllEnemies:
                     // Skills ignore barriers: they are the answer to a shielded boss.
+                    // Combo and boss abilities apply; power-hit abilities don't (a skill isn't a power hit).
                     foreach (var e in Enemies.ToList())
                     {
                         if (!e.Alive) continue;
-                        if (Fx != null) Fx.Hit(e.PositionPx, m.Def.color, Mathf.RoundToInt(skill.amount), true);
-                        DamageEnemy(e, Mathf.RoundToInt(skill.amount));
+                        int amount = Mathf.RoundToInt(skill.amount * AbilityRules.DamageMultiplier(partyAbilities, Combo.Count, false, e.Def.isBoss));
+                        if (Fx != null) Fx.Hit(e.PositionPx, m.Def.color, amount, true);
+                        DamageEnemy(e, amount);
                     }
                     break;
                 case SkillKind.PowerBoost:

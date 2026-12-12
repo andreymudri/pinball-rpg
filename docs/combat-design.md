@@ -19,6 +19,22 @@ edit-mode tests. Numbers live in data assets (`PhysicsTuning`, `CharacterDef`, `
   - `PowerBoost` grants the top power multiplier for the skill's duration.
   - `HealParty` restores HP. It can't revive a defeated party.
 
+### Abilities
+
+Each character has one passive ability that is always on while they're in the party (rules in `Core/Abilities.cs`).
+Party-wide bonuses from different members add up.
+
+| Kind | Effect | Scope |
+|---|---|---|
+| `ComboDamage` | +X% damage while the combo is at least the threshold | party |
+| `PowerDamage` | +X% damage on power hits | party |
+| `BossDamage` | +X% damage to bosses | party |
+| `DamageReduction` | the party takes X% less damage (floor: 30% of the hit) | party |
+| `GaugeBoost` | this character's gauge fills X% faster | own |
+| `StartCharged` | this character's gauge starts X% full | own |
+
+Skill damage gets combo and boss bonuses, but not power-hit bonuses.
+
 ## Combo
 
 - +1 per enemy hit, and each 50 combo adds +100% damage.
