@@ -263,6 +263,9 @@ namespace PinballRpg.Runtime
             if (PowerTimer <= 0f) PowerMultiplier = 1f;
 
             Vector2 p = Ball.PositionPx;
+            // The trail records physics states, not rendered frames: a rebound's contact point is a
+            // physics state, and an interpolated frame almost never lands on it (followers cut the corner).
+            if (followers.Count > 0) trail.Record(Time.fixedTime, p.x, p.y);
             if (FieldLayout.IsOutside(p))
             {
                 Tunnels++;
@@ -334,14 +337,8 @@ namespace PinballRpg.Runtime
             if (Outcome != CombatOutcome.Ongoing) return;
             if (!enemyByCollider.TryGetValue(other, out var e) || !e.Alive) return;
             HitEnemy(e, 0);
-            if (followers.Count > 0 && enemyIds.TryGetValue(e, out int id))
-            {
-                // Put the rebound point itself on the trail, so followers visibly reach the enemy,
-                // and queue the hit for each follower to replay.
-                Vector2 at = Ball.PositionPx;
-                trail.Record(Time.time, at.x, at.y);
-                replay.Add(Time.time, id);
-            }
+            // Queue the hit for each follower to replay (the rebound point reaches the trail via Step).
+            if (followers.Count > 0 && enemyIds.TryGetValue(e, out int id)) replay.Add(Time.time, id);
             Ball.Kick(Ball.PositionPx - e.PositionPx, t.bumperKick);
         }
 
@@ -350,8 +347,6 @@ namespace PinballRpg.Runtime
         {
             if (followers.Count == 0) return;
             float now = Time.time;
-            Vector2 lead = PxSpace.ToPx(Ball.transform.position);   // interpolated, matches what's drawn
-            trail.Record(now, lead.x, lead.y);
             replay.Prune(now - FollowerRules.Delay(FollowerRules.MaxFollowers - 1) - 0.5f);
             for (int i = 0; i < followers.Count; i++)
             {
