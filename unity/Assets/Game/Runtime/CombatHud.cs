@@ -1,10 +1,14 @@
+using System.Collections.Generic;
 using PinballRpg.Core;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace PinballRpg.Runtime
 {
-    /// Placeholder IMGUI HUD, laid out on a 720-wide virtual canvas.
-    /// It will be replaced by real UI in step 2c; keep game logic out of it.
+    /// Combat HUD built with uGUI at runtime, laid out on a 720-wide virtual canvas
+    /// (the same coordinates the old IMGUI HUD used). Text is only rewritten when the value
+    /// behind it changes, so the canvas rebuilds rarely. Keep game logic out of it.
     public class CombatHud : MonoBehaviour
     {
         public CombatDirector Director;
@@ -16,7 +20,8 @@ namespace PinballRpg.Runtime
         public System.Action OnRetry;
         public System.Action OnHome;
 
-        float GuiScale => Screen.width / PxSpace.FieldWidth;
+        const float W = PxSpace.FieldWidth;
+        float GuiScale => Screen.width / W;
         float GuiHeight => Screen.height / GuiScale;
 
         /// Screen position (pixels, y up) -> over a HUD control?
@@ -30,193 +35,496 @@ namespace PinballRpg.Runtime
             return bottomBar || devToggles || pauseButton || Director.Paused || Director.Outcome != CombatOutcome.Ongoing;
         }
 
-        string SessionMinText() => Perf.SessionMinFps < 10000f ? Perf.SessionMinFps.ToString("0") : "-";
+        // ---- widgets ------------------------------------------------------------
 
-        // Styles are built once: new GUIStyles every OnGUI call are garbage, and a new font size
-        // makes Unity rasterize the font again.
-        GUIStyle label, small, smallBtn, bigBtn, center, title, cutTitle;
-
-        void EnsureStyles()
+        static readonly Color[] LevelColors =
         {
-            if (label != null) return;
-            label = new GUIStyle(GUI.skin.label) { fontSize = 20 };
-            small = new GUIStyle(GUI.skin.label) { fontSize = 16 };
-            smallBtn = new GUIStyle(GUI.skin.button) { fontSize = 18 };
-            bigBtn = new GUIStyle(GUI.skin.button) { fontSize = 22 };
-            center = new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
-            title = new GUIStyle(GUI.skin.label) { fontSize = 48, alignment = TextAnchor.MiddleCenter };
-            cutTitle = new GUIStyle(title) { fontSize = 44 };
+            new Color(1f, 0.85f, 0.35f), new Color(1f, 0.6f, 0.25f), new Color(1f, 0.35f, 0.2f), new Color(1f, 0.2f, 0.6f),
+        };
+
+        class EnemyLabel
+        {
+            public Text Hp, Status;
+            public int LastHp = int.MinValue;
+            public string LastStatus;
         }
 
-        // Only GUI.* calls are used, so skip IMGUI's extra Layout pass every event.
-        void Awake() => useGUILayout = false;
-
-        void OnGUI()
+        class SkillButton
         {
+            public Button Button;
+            public Text Label;
+            public int LastPct = -1;
+            public bool LastReady;
+        }
+
+        Font font;
+        RectTransform root;
+        Text topText, hpText, devText, powerLevelText;
+        Image hpFill, powerFill, flash;
+        Text stressLabel, assistLabel, fxStressLabel;
+        Button pauseButton;
+        readonly List<EnemyLabel> enemyLabels = new List<EnemyLabel>();
+        readonly List<SkillButton> skillButtons = new List<SkillButton>();
+        RectTransform cutInBand;
+        Image cutInImage;
+        Text cutInTitle, cutInSubtitle;
+        GameObject pausePanel, resultPanel;
+        Text resultTitle, resultStats, resultExtra;
+        RectTransform powerBar;
+        readonly List<RectTransform> powerTicks = new List<RectTransform>();
+
+        // last shown values, so text is only rebuilt on change
+        int lastSecond = -1, lastWave = -1, lastHp = -1, lastCombo = -1, lastPowerX = -1, lastLevel = -1;
+        bool lastStress, lastAssist, lastFxStress, built;
+        float devTimer;
+        CombatOutcome lastOutcome = CombatOutcome.Ongoing;
+        string lastResultExtra;
+
+        void Start() => Build();
+
+        void LateUpdate()
+        {
+            if (!built) return;
             var sw = PerfMonitor.Begin();
-            try { DrawHud(); }
+            try { Refresh(); }
             finally { PerfMonitor.End(sw, ref PerfMonitor.GuiTicks); }
         }
 
-        void DrawHud()
+        // ---- building -------------------------------------------------------------
+
+        void Build()
         {
+            if (Director == null || Director.Setup == null || Fx == null || Perf == null) return;
+            try { font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); }
+            catch (System.ArgumentException) { font = null; }
+
+            EnsureEventSystem();
+
+            var canvasGo = new GameObject("CombatHudCanvas");
+            canvasGo.transform.SetParent(transform, false);
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 10;
+            var scaler = canvasGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(W, PxSpace.FieldHeight);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0f;   // 720 canvas units across, like the field
+            canvasGo.AddComponent<GraphicRaycaster>();
+            root = (RectTransform)canvasGo.transform;
+
             var d = Director;
-            if (d == null || d.Setup == null || Fx == null || Perf == null) return;
-            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, Vector3.one * GuiScale);
-            float gh = GuiHeight;
 
-            EnsureStyles();
-            var prevColor = GUI.color;
+            // Damage flash sits under everything else.
+            flash = MakeImage(root, "Flash", new Color(1f, 0.1f, 0.1f, 0f));
+            Stretch(flash.rectTransform);
+            flash.enabled = false;
 
-            // Top bar: stage, wave, timer, party HP
-            float remaining = d.Clock.Remaining;
-            GUI.Label(new Rect(40, 30, 420, 30),
-                $"{d.Setup.stage.displayName}   Wave {Mathf.Min(d.WaveIndex + 1, d.WaveCount)}/{d.WaveCount}   " +
-                $"{(int)remaining / 60}:{(int)remaining % 60:00}", label);
-            float hpFrac = (float)d.Health.Current / d.Health.Max;
-            GUI.color = new Color(0.2f, 0.2f, 0.25f);
-            GUI.DrawTexture(new Rect(40, 62, 440, 14), SpriteFactory.White);
-            GUI.color = hpFrac > 0.3f ? new Color(0.35f, 0.85f, 0.45f) : new Color(0.95f, 0.3f, 0.25f);
-            GUI.DrawTexture(new Rect(40, 62, 440 * hpFrac, 14), SpriteFactory.White);
-            GUI.color = prevColor;
-            GUI.Label(new Rect(40, 78, 440, 24), $"HP {d.Health.Current}/{d.Health.Max}   combo {d.Combo.Count}" +
-                (d.PowerTimer > 0f ? $"   POWER x{d.PowerMultiplier:0}" : ""), small);
+            // Top bar
+            topText = MakeText(root, "Top", 20, TextAnchor.UpperLeft);
+            PlaceTop(topText.rectTransform, 40, 30, 420, 30);
+            var hpBack = MakeImage(root, "HpBack", new Color(0.2f, 0.2f, 0.25f));
+            PlaceTop(hpBack.rectTransform, 40, 62, 440, 14);
+            hpFill = MakeImage(hpBack.rectTransform, "HpFill", new Color(0.35f, 0.85f, 0.45f));
+            var hpRt = hpFill.rectTransform;
+            hpRt.anchorMin = Vector2.zero;
+            hpRt.anchorMax = Vector2.one;
+            hpRt.pivot = new Vector2(0f, 0.5f);
+            hpRt.offsetMin = hpRt.offsetMax = Vector2.zero;
+            hpText = MakeText(root, "Hp", 16, TextAnchor.UpperLeft);
+            PlaceTop(hpText.rectTransform, 40, 78, 440, 24);
 
-            // Pause button
-            GUI.enabled = d.Outcome == CombatOutcome.Ongoing && !d.Paused;
-            if (GUI.Button(new Rect(460, 24, 70, 60), "II", bigBtn))
-                d.SetPaused(true);
-            GUI.enabled = true;
+            pauseButton = MakeButton(root, "Pause", "II", 22, Color.white, () => Director.SetPaused(true)).button;
+            PlaceTop((RectTransform)pauseButton.transform, 460, 24, 70, 60);
 
             // Dev stats and toggles
             if (ShowDevStats)
             {
-                GUI.Label(new Rect(40, 104, 480, 100),
-                    $"FPS {Perf.SmoothedFps:0} (min5s {Perf.WindowMinFps:0}, min {SessionMinText()})  parts {Fx.ParticleCount}\n" +
-                    $"slow {Perf.SlowFrames}  hitch {Perf.HitchFrames} / {Perf.FramesCounted}  worst {Perf.WorstFrameMs:0}ms\n" +
-                    $"speed {d.Ball.VelocityPx.magnitude:0} (max {d.MaxSpeedPx:0})\n" +
-                    $"hits {d.Hits}  best {d.Combo.Best}  interrupts {d.Interrupts}  drains {d.Drains}  TUNNELS {d.Tunnels}", small);
-                if (GUI.Button(new Rect(540, 30, 150, 50), $"Stress: {(d.StressMode ? "ON" : "off")}", smallBtn))
-                    d.StressMode = !d.StressMode;
-                if (GUI.Button(new Rect(540, 90, 150, 50), $"Assist: {(d.AssistOn ? "ON" : "off")}", smallBtn))
-                    d.SetAssist(!d.AssistOn);
-                if (GUI.Button(new Rect(540, 150, 150, 50), $"FX stress: {(Fx.StressMode ? "ON" : "off")}", smallBtn))
+                devText = MakeText(root, "Dev", 16, TextAnchor.UpperLeft);
+                PlaceTop(devText.rectTransform, 40, 104, 480, 100);
+                var b1 = MakeButton(root, "Stress", "", 18, Color.white, () => Director.StressMode = !Director.StressMode);
+                PlaceTop((RectTransform)b1.button.transform, 540, 30, 150, 50);
+                stressLabel = b1.label;
+                var b2 = MakeButton(root, "Assist", "", 18, Color.white, () => Director.SetAssist(!Director.AssistOn));
+                PlaceTop((RectTransform)b2.button.transform, 540, 90, 150, 50);
+                assistLabel = b2.label;
+                var b3 = MakeButton(root, "FxStress", "", 18, Color.white, () =>
                 {
                     Fx.StressMode = !Fx.StressMode;
                     Perf.ResetStats();
-                }
-                if (GUI.Button(new Rect(540, 210, 150, 50), "Reset min", smallBtn))
-                    Perf.ResetStats();
+                });
+                PlaceTop((RectTransform)b3.button.transform, 540, 150, 150, 50);
+                fxStressLabel = b3.label;
+                var b4 = MakeButton(root, "ResetMin", "Reset min", 18, Color.white, () => Perf.ResetStats());
+                PlaceTop((RectTransform)b4.button.transform, 540, 210, 150, 50);
             }
 
-            // Enemy HP labels
-            var cam = Camera.main;
-            if (cam != null)
-            {
-                foreach (var e in d.Enemies)
-                {
-                    if (!e.Alive) continue;
-                    Vector3 sp = cam.WorldToScreenPoint(PxSpace.ToWorld(e.PositionPx));
-                    var gp = new Vector2(sp.x / GuiScale, (Screen.height - sp.y) / GuiScale);
-                    GUI.Label(new Rect(gp.x - 60, gp.y - 15, 120, 30), e.Hp.ToString(), center);
-                    string status = (e.Runner.IsWindingUp ? $"! {e.Runner.Timer:0.0}" : "")
-                                    + (e.BarrierUp ? " SHIELD" : "") + (e.Enraged ? " RAGE" : "");
-                    if (status.Length > 0)
-                    {
-                        GUI.color = e.Runner.IsWindingUp ? new Color(1f, 0.9f, 0.4f) : new Color(0.6f, 0.9f, 1f);
-                        GUI.Label(new Rect(gp.x - 90, gp.y + 12, 180, 28), status.Trim(), center);
-                        GUI.color = prevColor;
-                    }
-                }
-            }
-
-            // Power charge bar: fill plus a tick per level threshold
-            var input = d.PowerInput;
-            Color[] levelColors = { new Color(1f, 0.85f, 0.35f), new Color(1f, 0.6f, 0.25f), new Color(1f, 0.35f, 0.2f), new Color(1f, 0.2f, 0.6f) };
-            GUI.color = levelColors[Mathf.Clamp(input.Level, 0, levelColors.Length - 1)];
-            GUI.DrawTexture(new Rect(30, gh - 186, 660 * input.Fill, 10), SpriteFactory.White);
-            GUI.color = new Color(1, 1, 1, 0.6f);
-            var thresholds = input.Thresholds;
+            // Power charge bar: fill plus a tick per level threshold (bottom-anchored)
+            var powerGo = new GameObject("PowerBar", typeof(RectTransform));
+            powerBar = (RectTransform)powerGo.transform;
+            powerBar.SetParent(root, false);
+            PlaceBottom(powerBar, 30, 176, 660, 10);
+            powerFill = MakeImage(powerBar, "Fill", LevelColors[0]);
+            var pf = powerFill.rectTransform;
+            pf.anchorMin = new Vector2(0f, 0f);
+            pf.anchorMax = new Vector2(0f, 1f);
+            pf.pivot = new Vector2(0f, 0.5f);
+            pf.offsetMin = pf.offsetMax = Vector2.zero;
+            var thresholds = d.PowerInput.Thresholds;
             float full = thresholds.Length > 0 ? thresholds[thresholds.Length - 1] : 1f;
             foreach (float th in thresholds)
-                GUI.DrawTexture(new Rect(30 + 660 * (th / full) - 1, gh - 190, 2, 18), SpriteFactory.White);
-            GUI.color = prevColor;
-            if (input.Level > 0)
-                GUI.Label(new Rect(30, gh - 214, 300, 26), $"POWER LV {input.Level}", label);
+            {
+                var tick = MakeImage(powerBar, "Tick", new Color(1f, 1f, 1f, 0.6f)).rectTransform;
+                tick.anchorMin = tick.anchorMax = new Vector2(0f, 0.5f);
+                tick.pivot = new Vector2(0.5f, 0.5f);
+                tick.sizeDelta = new Vector2(2f, 18f);
+                tick.anchoredPosition = new Vector2(660f * (th / full), 0f);
+                powerTicks.Add(tick);
+            }
+            powerLevelText = MakeText(root, "PowerLevel", 20, TextAnchor.LowerLeft);
+            PlaceBottom(powerLevelText.rectTransform, 30, 188, 300, 26);
 
             // Skill buttons
             for (int i = 0; i < d.Party.Count; i++)
             {
+                int index = i;
                 var m = d.Party[i];
-                int pct = Mathf.FloorToInt(100f * m.Gauge.Fraction);
-                GUI.color = m.Def.color;
-                GUI.enabled = m.Gauge.IsReady && d.Outcome == CombatOutcome.Ongoing && !d.Paused;
-                if (GUI.Button(new Rect(30 + i * 230, gh - 160, 200, 130),
-                        $"{m.Def.displayName}\n{m.Def.skill.displayName}\n{(m.Gauge.IsReady ? "READY" : pct + "%")}", bigBtn))
-                    d.TryUseSkill(i);
+                var b = MakeButton(root, "Skill" + i, "", 22, m.Def.color, () => Director.TryUseSkill(index));
+                PlaceBottom((RectTransform)b.button.transform, 30 + i * 230, 30, 200, 130);
+                skillButtons.Add(new SkillButton { Button = b.button, Label = b.label });
             }
-            GUI.enabled = true;
-            GUI.color = prevColor;
 
-            // Damage numbers are world-space TextMeshes drawn by FxSystem, not IMGUI.
+            // Skill cut-in band
+            var cutGo = new GameObject("CutIn", typeof(RectTransform));
+            cutInBand = (RectTransform)cutGo.transform;
+            cutInBand.SetParent(root, false);
+            cutInBand.anchorMin = cutInBand.anchorMax = new Vector2(0f, 0.58f);
+            cutInBand.pivot = new Vector2(0f, 1f);
+            cutInBand.sizeDelta = new Vector2(W, 120f);
+            cutInImage = MakeImage(cutInBand, "Band", Color.white);
+            Stretch(cutInImage.rectTransform);
+            cutInTitle = MakeText(cutInBand, "Title", 44, TextAnchor.MiddleCenter);
+            PlaceTop(cutInTitle.rectTransform, 0, 8, W, 60);
+            cutInSubtitle = MakeText(cutInBand, "Subtitle", 22, TextAnchor.MiddleCenter);
+            PlaceTop(cutInSubtitle.rectTransform, 0, 70, W, 36);
+            cutGo.SetActive(false);
 
-            // Skill cut-in: a colored band that slides in, holds, and slides out
+            // Pause overlay
+            pausePanel = MakeOverlay("Pause", out var pauseTitle, out _, out _);
+            pauseTitle.text = "PAUSED";
+            AddOverlayButtons(pausePanel, "Resume", () => Director.SetPaused(false), "Give up", () => OnHome?.Invoke());
+            pausePanel.SetActive(false);
+
+            // Result overlay
+            resultPanel = MakeOverlay("Result", out resultTitle, out resultStats, out resultExtra);
+            AddOverlayButtons(resultPanel, "Retry", () => OnRetry?.Invoke(), "Home", () => OnHome?.Invoke());
+            resultPanel.SetActive(false);
+
+            built = true;
+            Refresh();
+        }
+
+        static void EnsureEventSystem()
+        {
+            if (EventSystem.current != null || FindAnyObjectByType<EventSystem>() != null) return;
+            var go = new GameObject("EventSystem");
+            go.AddComponent<EventSystem>();
+            go.AddComponent<StandaloneInputModule>();   // legacy Input Manager, touch included
+        }
+
+        GameObject MakeOverlay(string name, out Text title, out Text stats, out Text extra)
+        {
+            var panel = MakeImage(root, name, new Color(0f, 0f, 0f, 0.6f));
+            Stretch(panel.rectTransform);
+            panel.raycastTarget = true;   // swallow taps behind the overlay
+            title = MakeText(panel.rectTransform, "Title", 48, TextAnchor.MiddleCenter);
+            PlaceCenter(title.rectTransform, 0, -120, W, 80);
+            stats = MakeText(panel.rectTransform, "Stats", 22, TextAnchor.MiddleCenter);
+            PlaceCenter(stats.rectTransform, 0, -40, W, 30);
+            extra = MakeText(panel.rectTransform, "Extra", 22, TextAnchor.MiddleCenter);
+            PlaceCenter(extra.rectTransform, 0, -8, W, 30);
+            return panel.gameObject;
+        }
+
+        void AddOverlayButtons(GameObject panel, string left, UnityEngine.Events.UnityAction onLeft,
+                               string right, UnityEngine.Events.UnityAction onRight)
+        {
+            var rt = (RectTransform)panel.transform;
+            var a = MakeButton(rt, left, left, 22, Color.white, onLeft);
+            PlaceCenter((RectTransform)a.button.transform, W / 2 - 250, 30, 240, 80);
+            var b = MakeButton(rt, right, right, 22, Color.white, onRight);
+            PlaceCenter((RectTransform)b.button.transform, W / 2 + 10, 30, 240, 80);
+        }
+
+        Text MakeText(RectTransform parent, string name, int size, TextAnchor anchor)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var t = go.AddComponent<Text>();
+            t.font = font;
+            t.fontSize = size;
+            t.alignment = anchor;
+            t.color = Color.white;
+            t.raycastTarget = false;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            return t;
+        }
+
+        static Image MakeImage(RectTransform parent, string name, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var img = go.AddComponent<Image>();
+            img.color = color;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        (Button button, Text label) MakeButton(RectTransform parent, string name, string text, int size, Color tint,
+                                               UnityEngine.Events.UnityAction onClick)
+        {
+            var img = MakeImage(parent, name, Color.white);
+            img.raycastTarget = true;
+            var button = img.gameObject.AddComponent<Button>();
+            var colors = button.colors;
+            colors.normalColor = tint;
+            colors.highlightedColor = tint;
+            colors.selectedColor = tint;
+            colors.pressedColor = tint * 0.75f;
+            colors.disabledColor = new Color(tint.r * 0.5f, tint.g * 0.5f, tint.b * 0.5f, 0.6f);
+            button.colors = colors;
+            button.onClick.AddListener(onClick);
+            var label = MakeText(img.rectTransform, "Label", size, TextAnchor.MiddleCenter);
+            label.color = new Color(0.08f, 0.08f, 0.12f);
+            Stretch(label.rectTransform);
+            label.text = text;
+            return (button, label);
+        }
+
+        // Positions in canvas units, y measured down from the top edge.
+        static void PlaceTop(RectTransform rt, float x, float y, float w, float h)
+        {
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(x, -y);
+            rt.sizeDelta = new Vector2(w, h);
+        }
+
+        // y is the distance from the bottom edge to the element's bottom.
+        static void PlaceBottom(RectTransform rt, float x, float y, float w, float h)
+        {
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 0f);
+            rt.pivot = new Vector2(0f, 0f);
+            rt.anchoredPosition = new Vector2(x, y);
+            rt.sizeDelta = new Vector2(w, h);
+        }
+
+        // x from the left edge, y down from the vertical center (the old IMGUI gh / 2 + y).
+        static void PlaceCenter(RectTransform rt, float x, float y, float w, float h)
+        {
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(x, -y);
+            rt.sizeDelta = new Vector2(w, h);
+        }
+
+        static void Stretch(RectTransform rt)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+        }
+
+        static void SetText(Text t, string s)
+        {
+            if (t != null && t.text != s) t.text = s;
+        }
+
+        // ---- per frame ------------------------------------------------------------
+
+        void Refresh()
+        {
+            var d = Director;
+            if (d == null) return;
+            bool ongoing = d.Outcome == CombatOutcome.Ongoing;
+
+            // Top bar
+            int second = Mathf.CeilToInt(d.Clock.Remaining);
+            int wave = Mathf.Min(d.WaveIndex + 1, d.WaveCount);
+            if (second != lastSecond || wave != lastWave)
+            {
+                lastSecond = second;
+                lastWave = wave;
+                int shown = Mathf.Max(0, (int)d.Clock.Remaining);
+                topText.text = $"{d.Setup.stage.displayName}   Wave {wave}/{d.WaveCount}   {shown / 60}:{shown % 60:00}";
+            }
+            int powerX = d.PowerTimer > 0f ? Mathf.RoundToInt(d.PowerMultiplier) : 0;
+            if (d.Health.Current != lastHp || d.Combo.Count != lastCombo || powerX != lastPowerX)
+            {
+                lastHp = d.Health.Current;
+                lastCombo = d.Combo.Count;
+                lastPowerX = powerX;
+                hpText.text = $"HP {d.Health.Current}/{d.Health.Max}   combo {d.Combo.Count}" + (powerX > 0 ? $"   POWER x{powerX}" : "");
+                float hpFrac = d.Health.Max > 0 ? (float)d.Health.Current / d.Health.Max : 0f;
+                hpFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(hpFrac), 1f);
+                hpFill.color = hpFrac > 0.3f ? new Color(0.35f, 0.85f, 0.45f) : new Color(0.95f, 0.3f, 0.25f);
+            }
+            pauseButton.interactable = ongoing && !d.Paused;
+
+            // Dev stats: 4 updates a second is plenty
+            if (devText != null)
+            {
+                devTimer -= Time.unscaledDeltaTime;
+                if (devTimer <= 0f)
+                {
+                    devTimer = 0.25f;
+                    string min = Perf.SessionMinFps < 10000f ? Perf.SessionMinFps.ToString("0") : "-";
+                    devText.text =
+                        $"FPS {Perf.SmoothedFps:0} (min5s {Perf.WindowMinFps:0}, min {min})  parts {Fx.ParticleCount}\n" +
+                        $"slow {Perf.SlowFrames}  hitch {Perf.HitchFrames} / {Perf.FramesCounted}  worst {Perf.WorstFrameMs:0}ms\n" +
+                        $"speed {d.Ball.VelocityPx.magnitude:0} (max {d.MaxSpeedPx:0})\n" +
+                        $"hits {d.Hits}  best {d.Combo.Best}  interrupts {d.Interrupts}  drains {d.Drains}  TUNNELS {d.Tunnels}";
+                }
+                if (d.StressMode != lastStress || !builtToggles) { lastStress = d.StressMode; stressLabel.text = $"Stress: {(d.StressMode ? "ON" : "off")}"; }
+                if (d.AssistOn != lastAssist || !builtToggles) { lastAssist = d.AssistOn; assistLabel.text = $"Assist: {(d.AssistOn ? "ON" : "off")}"; }
+                if (Fx.StressMode != lastFxStress || !builtToggles) { lastFxStress = Fx.StressMode; fxStressLabel.text = $"FX stress: {(Fx.StressMode ? "ON" : "off")}"; }
+                builtToggles = true;
+            }
+
+            RefreshEnemyLabels(d);
+
+            // Power bar
+            var input = d.PowerInput;
+            powerFill.rectTransform.anchorMax = new Vector2(input.Fill, 1f);
+            if (input.Level != lastLevel)
+            {
+                lastLevel = input.Level;
+                powerFill.color = LevelColors[Mathf.Clamp(input.Level, 0, LevelColors.Length - 1)];
+                SetText(powerLevelText, input.Level > 0 ? $"POWER LV {input.Level}" : "");
+            }
+
+            // Skill buttons
+            for (int i = 0; i < skillButtons.Count && i < d.Party.Count; i++)
+            {
+                var m = d.Party[i];
+                var sb = skillButtons[i];
+                int pct = Mathf.FloorToInt(100f * m.Gauge.Fraction);
+                bool ready = m.Gauge.IsReady;
+                if (pct != sb.LastPct || ready != sb.LastReady)
+                {
+                    sb.LastPct = pct;
+                    sb.LastReady = ready;
+                    sb.Label.text = $"{m.Def.displayName}\n{m.Def.skill.displayName}\n{(ready ? "READY" : pct + "%")}";
+                }
+                sb.Button.interactable = ready && ongoing && !d.Paused;
+            }
+
+            // Cut-in
             var cut = Fx.ActiveCutIn;
             if (cut != null)
             {
+                if (!cutInBand.gameObject.activeSelf)
+                {
+                    cutInBand.gameObject.SetActive(true);
+                    cutInTitle.text = cut.Title;
+                    cutInSubtitle.text = cut.Subtitle;
+                }
+                else if (cutInTitle.text != cut.Title)
+                {
+                    cutInTitle.text = cut.Title;
+                    cutInSubtitle.text = cut.Subtitle;
+                }
+                cutInImage.color = new Color(cut.Color.r, cut.Color.g, cut.Color.b, 0.85f);
                 float k = cut.Age / FxSystem.CutInLifetime;
                 float slide = k < 0.2f ? 1f - k / 0.2f : k > 0.8f ? -(k - 0.8f) / 0.2f : 0f;
-                float x = slide * PxSpace.FieldWidth;
-                float y = gh * 0.42f;
-                GUI.color = new Color(cut.Color.r, cut.Color.g, cut.Color.b, 0.85f);
-                GUI.DrawTexture(new Rect(x, y, PxSpace.FieldWidth, 120), SpriteFactory.White);
-                GUI.color = prevColor;
-                GUI.Label(new Rect(x, y + 8, PxSpace.FieldWidth, 60), cut.Title, cutTitle);
-                GUI.Label(new Rect(x, y + 70, PxSpace.FieldWidth, 36), cut.Subtitle, center);
+                cutInBand.anchoredPosition = new Vector2(slide * W, 0f);
             }
+            else if (cutInBand.gameObject.activeSelf) cutInBand.gameObject.SetActive(false);
 
             // Party hit flash
-            if (d.DamageFlash > 0f)
-            {
-                GUI.color = new Color(1f, 0.1f, 0.1f, 0.35f * d.DamageFlash);
-                GUI.DrawTexture(new Rect(0, 0, PxSpace.FieldWidth, gh), SpriteFactory.White);
-                GUI.color = prevColor;
-            }
+            bool flashOn = d.DamageFlash > 0f;
+            if (flash.enabled != flashOn) flash.enabled = flashOn;
+            if (flashOn) flash.color = new Color(1f, 0.1f, 0.1f, 0.35f * d.DamageFlash);
 
-            // Pause overlay
-            if (d.Paused)
+            // Overlays
+            if (pausePanel.activeSelf != d.Paused) pausePanel.SetActive(d.Paused);
+            bool showResult = !ongoing;
+            if (resultPanel.activeSelf != showResult) resultPanel.SetActive(showResult);
+            if (showResult && (d.Outcome != lastOutcome || ResultExtra != lastResultExtra))
             {
-                GUI.color = new Color(0, 0, 0, 0.6f);
-                GUI.DrawTexture(new Rect(0, 0, PxSpace.FieldWidth, gh), SpriteFactory.White);
-                GUI.color = prevColor;
-                GUI.Label(new Rect(0, gh / 2 - 120, PxSpace.FieldWidth, 80), "PAUSED", title);
-                if (GUI.Button(new Rect(PxSpace.FieldWidth / 2 - 250, gh / 2 + 30, 240, 80), "Resume", bigBtn))
-                    d.SetPaused(false);
-                if (GUI.Button(new Rect(PxSpace.FieldWidth / 2 + 10, gh / 2 + 30, 240, 80), "Give up", bigBtn))
-                    OnHome?.Invoke();
-            }
-
-            // Result overlay
-            if (d.Outcome != CombatOutcome.Ongoing)
-            {
-                GUI.color = new Color(0, 0, 0, 0.6f);
-                GUI.DrawTexture(new Rect(0, 0, PxSpace.FieldWidth, gh), SpriteFactory.White);
-                GUI.color = prevColor;
-                string text = d.Outcome switch
+                lastOutcome = d.Outcome;
+                lastResultExtra = ResultExtra;
+                resultTitle.text = d.Outcome switch
                 {
                     CombatOutcome.Victory => "VICTORY",
                     CombatOutcome.DefeatHp => "DEFEATED",
                     _ => "TIME UP",
                 };
-                GUI.Label(new Rect(0, gh / 2 - 120, PxSpace.FieldWidth, 80), text, title);
-                GUI.Label(new Rect(0, gh / 2 - 40, PxSpace.FieldWidth, 30),
-                    $"time {d.Clock.Elapsed:0.0}s   best combo {d.Combo.Best}", center);
-                if (!string.IsNullOrEmpty(ResultExtra))
-                    GUI.Label(new Rect(0, gh / 2 - 8, PxSpace.FieldWidth, 30), ResultExtra, center);
-                if (GUI.Button(new Rect(PxSpace.FieldWidth / 2 - 250, gh / 2 + 30, 240, 80), "Retry", bigBtn))
-                    OnRetry?.Invoke();
-                if (GUI.Button(new Rect(PxSpace.FieldWidth / 2 + 10, gh / 2 + 30, 240, 80), "Home", bigBtn))
-                    OnHome?.Invoke();
+                resultStats.text = $"time {d.Clock.Elapsed:0.0}s   best combo {d.Combo.Best}";
+                resultExtra.text = ResultExtra ?? "";
+            }
+        }
+
+        bool builtToggles;
+
+        void RefreshEnemyLabels(CombatDirector d)
+        {
+            var cam = Camera.main;
+            int used = 0;
+            if (cam != null)
+            {
+                float toCanvas = W / Screen.width;
+                foreach (var e in d.Enemies)
+                {
+                    if (!e.Alive) continue;
+                    if (used == enemyLabels.Count)
+                    {
+                        var hp = MakeText(root, "EnemyHp", 22, TextAnchor.MiddleCenter);
+                        var st = MakeText(root, "EnemyStatus", 22, TextAnchor.MiddleCenter);
+                        hp.rectTransform.anchorMin = hp.rectTransform.anchorMax = Vector2.zero;
+                        st.rectTransform.anchorMin = st.rectTransform.anchorMax = Vector2.zero;
+                        hp.rectTransform.sizeDelta = new Vector2(120f, 30f);
+                        st.rectTransform.sizeDelta = new Vector2(180f, 28f);
+                        // Keep labels under the overlays and buttons.
+                        hp.transform.SetSiblingIndex(1);
+                        st.transform.SetSiblingIndex(1);
+                        enemyLabels.Add(new EnemyLabel { Hp = hp, Status = st });
+                    }
+                    var label = enemyLabels[used++];
+                    if (!label.Hp.gameObject.activeSelf)
+                    {
+                        label.Hp.gameObject.SetActive(true);
+                        label.Status.gameObject.SetActive(true);
+                    }
+                    Vector3 sp = cam.WorldToScreenPoint(PxSpace.ToWorld(e.PositionPx));
+                    var cp = new Vector2(sp.x * toCanvas, sp.y * toCanvas);
+                    label.Hp.rectTransform.anchoredPosition = cp;
+                    label.Status.rectTransform.anchoredPosition = cp + new Vector2(0f, -26f);
+                    if (e.Hp != label.LastHp)
+                    {
+                        label.LastHp = e.Hp;
+                        label.Hp.text = e.Hp.ToString();
+                    }
+                    // The windup countdown changes every frame, so round it to tenths before comparing.
+                    string status = (e.Runner.IsWindingUp ? $"! {e.Runner.Timer:0.0}" : "")
+                                    + (e.BarrierUp ? " SHIELD" : "") + (e.Enraged ? " RAGE" : "");
+                    status = status.Trim();
+                    if (status != label.LastStatus)
+                    {
+                        label.LastStatus = status;
+                        label.Status.text = status;
+                        label.Status.color = e.Runner.IsWindingUp ? new Color(1f, 0.9f, 0.4f) : new Color(0.6f, 0.9f, 1f);
+                    }
+                }
+            }
+            for (int i = used; i < enemyLabels.Count; i++)
+            {
+                if (!enemyLabels[i].Hp.gameObject.activeSelf) continue;
+                enemyLabels[i].Hp.gameObject.SetActive(false);
+                enemyLabels[i].Status.gameObject.SetActive(false);
+                enemyLabels[i].LastHp = int.MinValue;
+                enemyLabels[i].LastStatus = null;
             }
         }
     }
