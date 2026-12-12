@@ -59,6 +59,20 @@ namespace PinballRpg.Runtime
             if (Paused) Time.timeScale = 1f;
         }
 
+        /// Destroys the physics materials and particle materials this fight created at runtime.
+        /// They are assets, not scene objects, so destroying the fight's GameObjects leaves them
+        /// behind. Call before destroying the fight. Shared assets (fonts, sprites) are not touched.
+        public void ReleaseRuntimeAssets()
+        {
+            var seen = new HashSet<UnityEngine.Object>();
+            foreach (var c in GetComponentsInChildren<Collider2D>(true))
+                if (c.sharedMaterial != null && seen.Add(c.sharedMaterial)) Destroy(c.sharedMaterial);
+            foreach (var rb in GetComponentsInChildren<Rigidbody2D>(true))
+                if (rb.sharedMaterial != null && seen.Add(rb.sharedMaterial)) Destroy(rb.sharedMaterial);
+            foreach (var r in GetComponentsInChildren<ParticleSystemRenderer>(true))
+                if (r.sharedMaterial != null && seen.Add(r.sharedMaterial)) Destroy(r.sharedMaterial);
+        }
+
         public int WaveIndex { get; private set; }
         public int WaveCount => Setup.stage.waves.Count;
         public float PowerTimer { get; private set; }

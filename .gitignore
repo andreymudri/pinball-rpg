@@ -26,3 +26,7 @@ Thumbs.db
 # .NET core tests
 tools/core-tests/bin/
 tools/core-tests/obj/
+
+# Signing keys never go in the repo
+*.keystore
+*.jks
