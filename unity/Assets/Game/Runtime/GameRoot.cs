@@ -20,6 +20,12 @@ namespace PinballRpg.Runtime
         public BannerDef Banner { get; private set; }
         public ProfileData Profile { get; private set; }
         public bool InBattle => director != null;
+        /// Stages in play order: the setup's list, or just its single stage.
+        public List<StageDef> Stages { get; private set; }
+        public int SelectedStage { get; private set; }
+        public StageDef CurrentStage => Stages[SelectedStage];
+        StageDef fightStage;
+        bool advanceOnHome;
 
         readonly IRandom rng = new SystemRandom();
         CombatDirector director;
@@ -54,6 +60,10 @@ namespace PinballRpg.Runtime
             Profile = ProfileStore.LoadOrCreate(() =>
                 ProfileRules.NewProfile(setup.party.Where(c => c != null).Select(c => (c.id, c.stars))));
 
+            Stages = setup.stages != null ? setup.stages.Where(st => st != null && st.waves.Count > 0).ToList() : new List<StageDef>();
+            if (Stages.Count == 0) Stages.Add(setup.stage);
+            SelectedStage = StageRules.FurthestUnlocked(StageIds(), Profile.clearedStages);
+
             SetupCamera();
             menu = gameObject.AddComponent<MenuUi>();
             menu.Root = this;
@@ -83,6 +93,17 @@ namespace PinballRpg.Runtime
             return result;
         }
 
+        public List<string> StageIds() => Stages.Select(st => st.id).ToList();
+
+        public bool IsStageUnlocked(int index) => StageRules.IsUnlocked(StageIds(), index, Profile.clearedStages);
+
+        public bool SelectStage(int index)
+        {
+            if (!IsStageUnlocked(index)) return false;
+            SelectedStage = index;
+            return true;
+        }
+
         public bool SetParty(IList<string> ids)
         {
             if (!ProfileRules.TrySetParty(Profile, ids)) return false;
@@ -100,7 +121,8 @@ namespace PinballRpg.Runtime
             var fight = ScriptableObject.CreateInstance<CombatSetup>();
             fight.name = "RuntimeFight";
             fight.tuning = setup.tuning;
-            fight.stage = setup.stage;
+            fightStage = CurrentStage;
+            fight.stage = fightStage;
             fight.party = party.ToArray();
 
             director = new GameObject("Combat").AddComponent<CombatDirector>();
@@ -117,7 +139,7 @@ namespace PinballRpg.Runtime
             hud.Fx = fx;
             hud.Perf = perf;
             hud.OnRetry = () => { EndBattle(); StartBattle(); };
-            hud.OnHome = EndBattle;
+            hud.OnHome = GoHome;
             director.PowerInput.IsBlocked = hud.IsOverHud;
             menu.enabled = false;
         }
@@ -133,15 +155,26 @@ namespace PinballRpg.Runtime
             menu.enabled = true;
         }
 
+        // Retry replays the same stage; going Home after a first clear moves the selection
+        // to the newly unlocked stage.
+        void GoHome()
+        {
+            // Select first: EndBattle re-enables the menu, which rebuilds from the selection.
+            if (advanceOnHome) SelectedStage = StageRules.FurthestUnlocked(StageIds(), Profile.clearedStages);
+            advanceOnHome = false;
+            EndBattle();
+        }
+
         void OnFightFinished(CombatOutcome outcome)
         {
-            string stageId = setup.stage.id;
+            string stageId = fightStage.id;
             bool firstClear = outcome == CombatOutcome.Victory && !Profile.clearedStages.Contains(stageId);
             float hpFraction = (float)director.Health.Current / director.Health.Max;
             int reward = RewardRules.ForFight(outcome, firstClear, hpFraction);
             ProfileRules.Earn(Profile, reward);
             if (firstClear) Profile.clearedStages.Add(stageId);
             ProfileStore.Save(Profile);
+            advanceOnHome |= firstClear;
             hud.ResultExtra = $"+{reward} glimmer{(firstClear ? " (first clear!)" : "")}   total {Profile.glimmer}";
             Debug.Log($"[profile] reward={reward} first_clear={firstClear} glimmer={Profile.glimmer}");
         }

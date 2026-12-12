@@ -20,7 +20,8 @@ namespace PinballRpg.Data
             setup.roster = Roster();
             setup.party = new[] { setup.roster.Find("vanguard"), setup.roster.Find("arcanist"), setup.roster.Find("ranger") };
             setup.banner = Banner(setup.roster);
-            setup.stage = Stage(out enemies);
+            setup.stages = Stages(out enemies);
+            setup.stage = setup.stages[0];
             return setup;
         }
 
@@ -130,6 +131,83 @@ namespace PinballRpg.Data
                 Wave((boss, 360, 420)),
             };
             return stage;
+        }
+
+        /// All v1 stages in play order, plus every enemy they reference (for saving as assets).
+        public static List<StageDef> Stages(out List<EnemyDef> enemies)
+        {
+            var training = Stage(out enemies);
+            var blob = enemies.Find(e => e.id == "blob");
+            var shell = enemies.Find(e => e.id == "shellback");
+
+            // Stage 2: Mirelight Hollow, a swamp of quick attackers and a summoner boss.
+            var sprig = Enemy("sprig", "Sprig", 90, 38f, new Color(0.45f, 0.85f, 0.4f), false);
+            sprig.firstActionDelay = 2.5f;
+            sprig.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 18f, windup: 0.8f, cooldown: 3.5f));
+
+            var lantern = Enemy("lanternmoth", "Lanternmoth", 200, 46f, new Color(0.95f, 0.85f, 0.35f), false);
+            lantern.firstActionDelay = 3f;
+            lantern.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Barrier, 3f, windup: 0.6f, cooldown: 3f));
+            lantern.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 35f, windup: 1.2f, cooldown: 3f));
+
+            var mireQueen = Enemy("mire_queen", "Mire Queen", 2200, 95f, new Color(0.25f, 0.6f, 0.45f), true);
+            mireQueen.firstActionDelay = 2f;
+            mireQueen.enrageBelowHpFraction = 0.4f;
+            mireQueen.enrageSpeedMultiplier = 1.6f;
+            mireQueen.summon = sprig;
+            mireQueen.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Summon, 3f, windup: 1f, cooldown: 4f));
+            mireQueen.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 80f, windup: 1.6f, cooldown: 4f));
+            mireQueen.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Barrier, 4f, windup: 1f, cooldown: 4f));
+            mireQueen.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 120f, windup: 2f, cooldown: 5f));
+
+            var hollow = ScriptableObject.CreateInstance<StageDef>();
+            hollow.name = "MirelightHollow";
+            hollow.id = "mirelight_hollow";
+            hollow.displayName = "Mirelight Hollow";
+            hollow.timeLimitSeconds = 200f;
+            hollow.waves = new List<WaveDef>
+            {
+                Wave((sprig, 200, 360), (sprig, 360, 300), (sprig, 520, 360), (blob, 360, 540)),
+                Wave((lantern, 220, 420), (sprig, 360, 560), (lantern, 500, 420)),
+                Wave((lantern, 180, 320), (shell, 360, 460), (lantern, 540, 320)),
+                Wave((mireQueen, 360, 420)),
+            };
+
+            // Stage 3: Cinder Spire, heavy hitters and a boss that punishes slow play.
+            var ember = Enemy("emberling", "Emberling", 160, 42f, new Color(1f, 0.45f, 0.2f), false);
+            ember.firstActionDelay = 2f;
+            ember.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 40f, windup: 1f, cooldown: 3.5f));
+
+            var basalt = Enemy("basalt_golem", "Basalt Golem", 420, 60f, new Color(0.45f, 0.4f, 0.45f), false);
+            basalt.firstActionDelay = 3.5f;
+            basalt.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Barrier, 5f, windup: 1f, cooldown: 3f));
+            basalt.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 70f, windup: 2f, cooldown: 4f));
+
+            var pyre = Enemy("pyre_tyrant", "Pyre Tyrant", 3000, 100f, new Color(0.9f, 0.2f, 0.15f), true);
+            pyre.firstActionDelay = 2f;
+            pyre.enrageBelowHpFraction = 0.5f;
+            pyre.enrageSpeedMultiplier = 1.7f;
+            pyre.summon = ember;
+            pyre.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 90f, windup: 1.4f, cooldown: 3.5f));
+            pyre.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Barrier, 6f, windup: 1f, cooldown: 3f));
+            pyre.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Summon, 2f, windup: 1f, cooldown: 4f));
+            pyre.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 160f, windup: 2.4f, cooldown: 5f));
+
+            var spire = ScriptableObject.CreateInstance<StageDef>();
+            spire.name = "CinderSpire";
+            spire.id = "cinder_spire";
+            spire.displayName = "Cinder Spire";
+            spire.timeLimitSeconds = 220f;
+            spire.waves = new List<WaveDef>
+            {
+                Wave((ember, 220, 360), (ember, 500, 360), (shell, 360, 520)),
+                Wave((basalt, 360, 400), (ember, 180, 560), (ember, 540, 560)),
+                Wave((basalt, 220, 420), (lantern, 360, 300), (basalt, 500, 420)),
+                Wave((pyre, 360, 420)),
+            };
+
+            enemies.AddRange(new[] { sprig, lantern, mireQueen, ember, basalt, pyre });
+            return new List<StageDef> { training, hollow, spire };
         }
 
         static WaveDef Wave(params (EnemyDef def, float x, float y)[] spawns)

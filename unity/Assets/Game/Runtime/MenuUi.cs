@@ -24,6 +24,7 @@ namespace PinballRpg.Runtime
         CharacterDef detail;
         readonly List<string> partyDraft = new List<string>();
         float toastTimer;
+        int viewStage;
 
         RectTransform canvas, page, overlay;
         Text glimmerText, toastText;
@@ -39,6 +40,7 @@ namespace PinballRpg.Runtime
         {
             if (canvas == null) return;
             canvas.gameObject.SetActive(true);
+            viewStage = Root.SelectedStage;   // may have moved on after a first clear
             Rebuild();   // glimmer, party and clears may have changed during the fight
         }
 
@@ -113,6 +115,7 @@ namespace PinballRpg.Runtime
             Stretch(overlay);
 
             if (!enabled) canvas.gameObject.SetActive(false);
+            viewStage = Root.SelectedStage;
             Rebuild();
         }
 
@@ -154,21 +157,36 @@ namespace PinballRpg.Runtime
 
         void BuildHome()
         {
-            var stage = Root.Setup.stage;
+            int count = Root.Stages.Count;
+            viewStage = Mathf.Clamp(viewStage, 0, count - 1);
+            var stage = Root.Stages[viewStage];
+            bool unlocked = Root.IsStageUnlocked(viewStage);
             bool cleared = Root.Profile.clearedStages.Contains(stage.id);
-            PlaceTop(MakeText(page, "Stage", stage.displayName, 40, TextAnchor.MiddleCenter, FontStyle.Bold).rectTransform,
-                0, 20, W - 40, 60);
-            PlaceTop(MakeText(page, "Reward",
-                    cleared ? "Cleared. Wins pay 300 to 450 glimmer." : $"First clear bonus: +{RewardRules.FirstClearBonus} glimmer",
-                    18, TextAnchor.MiddleCenter).rectTransform,
-                0, 80, W - 40, 30);
+
+            // Stage picker: arrows browse every stage; locked ones can be seen but not played.
+            var prev = MakeButton(page, "PrevStage", "<", 30, () => { viewStage--; Rebuild(); }, interactable: viewStage > 0);
+            PlaceTop((RectTransform)prev.transform, 0, 20, 70, 60);
+            var next = MakeButton(page, "NextStage", ">", 30, () => { viewStage++; Rebuild(); }, interactable: viewStage < count - 1);
+            PlaceTop((RectTransform)next.transform, W - 40 - 70, 20, 70, 60);
+            PlaceTop(MakeText(page, "Stage", stage.displayName, 36, TextAnchor.MiddleCenter, FontStyle.Bold).rectTransform,
+                80, 10, W - 40 - 160, 50);
+            PlaceTop(MakeText(page, "StageNumber", $"Stage {viewStage + 1}/{count}" + (cleared ? "  ·  cleared" : ""), 16,
+                TextAnchor.MiddleCenter).rectTransform, 80, 58, W - 40 - 160, 22);
+            string info = !unlocked ? $"Locked. Clear {Root.Stages[viewStage - 1].displayName} first."
+                : cleared ? "Wins pay 300 to 450 glimmer."
+                : $"First clear bonus: +{RewardRules.FirstClearBonus} glimmer";
+            PlaceTop(MakeText(page, "Reward", info, 18, TextAnchor.MiddleCenter).rectTransform, 0, 90, W - 40, 30);
 
             PlaceTop(MakeText(page, "PartyTitle", "Party", 26, TextAnchor.UpperLeft, FontStyle.Bold).rectTransform, 0, 140, W - 40, 34);
             var party = Root.PartyDefs();
             for (int i = 0; i < party.Count; i++)
                 MakeCard(page, i * 230, 180, 210, party[i], Root.LimitBreakOf(party[i].id), owned: true, onTap: null);
 
-            var battle = MakeButton(page, "Battle", "BATTLE", 30, () => Root.StartBattle(), style: FontStyle.Bold);
+            int chosen = viewStage;
+            var battle = MakeButton(page, "Battle", unlocked ? "BATTLE" : "LOCKED", 30, () =>
+            {
+                if (Root.SelectStage(chosen)) Root.StartBattle();
+            }, interactable: unlocked, style: FontStyle.Bold);
             PlaceTop((RectTransform)battle.transform, 60, 500, W - 160, 130);
         }
 
