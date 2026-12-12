@@ -3,11 +3,16 @@ using System.Linq;
 using PinballRpg.Core;
 using PinballRpg.Data;
 using UnityEngine;
+using UnityEngine.UI;
+using static PinballRpg.Runtime.UiKit;
 
 namespace PinballRpg.Runtime
 {
-    /// Placeholder IMGUI menus on a 720-wide virtual canvas: Home, Summon, Collection
-    /// and Party. Data and actions go through GameRoot; this class only draws and routes taps.
+    /// Menus in uGUI on a 720-wide virtual canvas: Home, Summon, Collection and Party.
+    /// Menus are mostly static, so each screen is rebuilt from scratch when its state
+    /// changes (a tab, a pull, a party edit) and nothing is redrawn per frame.
+    /// Data and actions go through GameRoot; this class only builds widgets and routes taps.
+    /// Disabling the component (during a fight) hides the canvas.
     public class MenuUi : MonoBehaviour
     {
         enum Screen { Home, Summon, Collection, Party }
@@ -18,158 +23,198 @@ namespace PinballRpg.Runtime
         List<PullOutcome> lastPull;
         CharacterDef detail;
         readonly List<string> partyDraft = new List<string>();
-        string toast;
         float toastTimer;
-        Vector2 scroll;
 
-        float Scale => UnityEngine.Screen.width / PxSpace.FieldWidth;
-        float Height => UnityEngine.Screen.height / Scale;
-        const float W = PxSpace.FieldWidth;
+        RectTransform canvas, page, overlay;
+        Text glimmerText, toastText;
+        GameObject toastBox;
+        readonly List<Image> tabImages = new List<Image>();
+        int shownGlimmer = int.MinValue;
 
-        GUIStyle h1, h2, body, small, button, bigButton, centered;
+        static readonly Color TabOn = new Color(1f, 0.85f, 0.4f);
 
-        void Toast(string text)
+        void Start() => EnsureBuilt();
+
+        void OnEnable()
         {
-            toast = text;
-            toastTimer = 2.5f;
+            if (canvas == null) return;
+            canvas.gameObject.SetActive(true);
+            Rebuild();   // glimmer, party and clears may have changed during the fight
+        }
+
+        void OnDisable()
+        {
+            if (canvas != null) canvas.gameObject.SetActive(false);
+        }
+
+        void OnDestroy()
+        {
+            if (canvas != null) Destroy(canvas.gameObject);
         }
 
         void Update()
         {
-            toastTimer = Mathf.Max(0f, toastTimer - Time.deltaTime);
-        }
-
-        void BuildStyles()
-        {
-            if (h1 != null) return;
-            h1 = new GUIStyle(GUI.skin.label) { fontSize = 40, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            h2 = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold };
-            body = new GUIStyle(GUI.skin.label) { fontSize = 20, wordWrap = true };
-            small = new GUIStyle(GUI.skin.label) { fontSize = 16, wordWrap = true };
-            button = new GUIStyle(GUI.skin.button) { fontSize = 20 };
-            bigButton = new GUIStyle(GUI.skin.button) { fontSize = 30, fontStyle = FontStyle.Bold };
-            centered = new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.MiddleCenter, wordWrap = true };
-        }
-
-        // Only GUI.* calls are used, so skip IMGUI's extra Layout pass every event.
-        void Awake() => useGUILayout = false;
-
-        void OnGUI()
-        {
-            if (Root == null || Root.Profile == null) return;
-            BuildStyles();
-            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, Vector3.one * Scale);
-            float h = Height;
-
-            // Top bar
-            GUI.Label(new Rect(30, 24, 400, 40), "Pinball RPG", h2);
-            GUI.Label(new Rect(420, 24, 270, 40), $"Glimmer  {Root.Profile.glimmer}", new GUIStyle(h2) { alignment = TextAnchor.UpperRight });
-
-            var area = new Rect(20, 80, W - 40, h - 80 - 120);
-            switch (current)
+            if (canvas == null || Root == null || Root.Profile == null) return;
+            if (Root.Profile.glimmer != shownGlimmer)
             {
-                case Screen.Home: DrawHome(area); break;
-                case Screen.Summon: DrawSummon(area); break;
-                case Screen.Collection: DrawCollection(area); break;
-                case Screen.Party: DrawParty(area); break;
+                shownGlimmer = Root.Profile.glimmer;
+                glimmerText.text = $"Glimmer  {shownGlimmer}";
             }
+            if (toastTimer > 0f)
+            {
+                toastTimer -= Time.unscaledDeltaTime;
+                if (toastTimer <= 0f) toastBox.SetActive(false);
+            }
+        }
 
-            // Bottom navigation
+        void Toast(string text)
+        {
+            toastText.text = text;
+            toastBox.SetActive(true);
+            toastBox.transform.SetAsLastSibling();
+            toastTimer = 2.5f;
+        }
+
+        // ---- frame ----------------------------------------------------------------
+
+        void EnsureBuilt()
+        {
+            if (canvas != null || Root == null || Root.Profile == null) return;
+            // Its own root object, so the canvas is hidden and shown with the menu, not with GameRoot.
+            canvas = MakeCanvas(null, "MenuCanvas", 0);
+            var background = MakeImage(canvas, "Background", new Color(0.07f, 0.08f, 0.12f));
+            Stretch(background.rectTransform);
+
+            var title = MakeText(canvas, "Title", "Pinball RPG", 26, TextAnchor.UpperLeft, FontStyle.Bold);
+            PlaceTop(title.rectTransform, 30, 24, 400, 40);
+            glimmerText = MakeText(canvas, "Glimmer", "", 26, TextAnchor.UpperRight, FontStyle.Bold);
+            PlaceTop(glimmerText.rectTransform, 420, 24, 270, 40);
+
+            page = MakeRect(canvas, "Page");
+            PlaceBand(page, 20, 20, 80, 120);
+
             string[] tabs = { "Home", "Summon", "Collection", "Party" };
             float tw = (W - 40) / tabs.Length;
             for (int i = 0; i < tabs.Length; i++)
             {
-                var prev = GUI.color;
-                if ((int)current == i) GUI.color = new Color(1f, 0.85f, 0.4f);
-                if (GUI.Button(new Rect(20 + i * tw, h - 110, tw - 8, 90), tabs[i], button)) Go((Screen)i);
-                GUI.color = prev;
+                var s = (Screen)i;
+                var b = MakeButton(canvas, "Tab" + tabs[i], tabs[i], 20, () => Go(s));
+                PlaceBottom((RectTransform)b.transform, 20 + i * tw, 20, tw - 8, 90);
+                tabImages.Add((Image)b.targetGraphic);
             }
 
-            if (toastTimer > 0f)
-            {
-                GUI.Box(new Rect(60, h - 200, W - 120, 60), "");
-                GUI.Label(new Rect(60, h - 200, W - 120, 60), toast, centered);
-            }
+            toastBox = MakeImage(canvas, "Toast", Panel).gameObject;
+            PlaceBottom((RectTransform)toastBox.transform, 60, 140, W - 120, 60);
+            toastText = MakeText(toastBox.transform, "Text", "", 18, TextAnchor.MiddleCenter, wrap: true);
+            Stretch(toastText.rectTransform);
+            toastBox.SetActive(false);
 
-            if (detail != null) DrawDetail(detail, h);
+            overlay = MakeRect(canvas, "Overlay");
+            Stretch(overlay);
+
+            if (!enabled) canvas.gameObject.SetActive(false);
+            Rebuild();
         }
 
         void Go(Screen s)
         {
             current = s;
             detail = null;
-            scroll = Vector2.zero;
             if (s == Screen.Party)
             {
                 partyDraft.Clear();
                 partyDraft.AddRange(Root.Profile.party);
             }
+            Rebuild();
         }
 
-        // ---- screens ------------------------------------------------------------
+        static void Clear(Transform t)
+        {
+            for (int i = t.childCount - 1; i >= 0; i--) Destroy(t.GetChild(i).gameObject);
+        }
 
-        void DrawHome(Rect a)
+        void Rebuild()
+        {
+            if (canvas == null) return;
+            Clear(page);
+            Clear(overlay);
+            for (int i = 0; i < tabImages.Count; i++)
+                SetTint(tabImages[i].GetComponent<Button>(), (int)current == i ? TabOn : ButtonColor);
+            switch (current)
+            {
+                case Screen.Home: BuildHome(); break;
+                case Screen.Summon: BuildSummon(); break;
+                case Screen.Collection: BuildCollection(); break;
+                case Screen.Party: BuildParty(); break;
+            }
+            if (detail != null) BuildDetail(detail);
+        }
+
+        // ---- screens ----------------------------------------------------------------
+
+        void BuildHome()
         {
             var stage = Root.Setup.stage;
             bool cleared = Root.Profile.clearedStages.Contains(stage.id);
-            GUI.Label(new Rect(a.x, a.y + 20, a.width, 60), stage.displayName, h1);
-            GUI.Label(new Rect(a.x, a.y + 80, a.width, 30),
-                cleared ? "Cleared. Wins pay 300 to 450 glimmer." : $"First clear bonus: +{RewardRules.FirstClearBonus} glimmer",
-                centered);
+            PlaceTop(MakeText(page, "Stage", stage.displayName, 40, TextAnchor.MiddleCenter, FontStyle.Bold).rectTransform,
+                0, 20, W - 40, 60);
+            PlaceTop(MakeText(page, "Reward",
+                    cleared ? "Cleared. Wins pay 300 to 450 glimmer." : $"First clear bonus: +{RewardRules.FirstClearBonus} glimmer",
+                    18, TextAnchor.MiddleCenter).rectTransform,
+                0, 80, W - 40, 30);
 
-            GUI.Label(new Rect(a.x, a.y + 140, a.width, 34), "Party", h2);
+            PlaceTop(MakeText(page, "PartyTitle", "Party", 26, TextAnchor.UpperLeft, FontStyle.Bold).rectTransform, 0, 140, W - 40, 34);
             var party = Root.PartyDefs();
             for (int i = 0; i < party.Count; i++)
-                DrawCard(new Rect(a.x + i * 230, a.y + 180, 210, 280), party[i], Root.LimitBreakOf(party[i].id), owned: true);
+                MakeCard(page, i * 230, 180, 210, party[i], Root.LimitBreakOf(party[i].id), owned: true, onTap: null);
 
-            if (GUI.Button(new Rect(a.x + 60, a.y + 500, a.width - 120, 130), "BATTLE", bigButton))
-                Root.StartBattle();
+            var battle = MakeButton(page, "Battle", "BATTLE", 30, () => Root.StartBattle(), style: FontStyle.Bold);
+            PlaceTop((RectTransform)battle.transform, 60, 500, W - 160, 130);
         }
 
-        void DrawSummon(Rect a)
+        void BuildSummon()
         {
             var banner = Root.Banner;
             var pity = ProfileRules.PityFor(Root.Profile, banner.id);
-            GUI.Label(new Rect(a.x, a.y + 10, a.width, 50), banner.displayName, h1);
+            float aw = W - 40;
+            PlaceTop(MakeText(page, "Banner", banner.displayName, 40, TextAnchor.MiddleCenter, FontStyle.Bold).rectTransform, 0, 10, aw, 50);
 
             var featured = banner.featured.FirstOrDefault(c => c != null);
             if (featured != null)
             {
-                GUI.DrawTexture(new Rect(a.x + a.width / 2 - 130, a.y + 70, 260, 260), PortraitFactory.Get(featured));
-                GUI.Label(new Rect(a.x, a.y + 335, a.width, 30), $"Featured: {featured.displayName}, {featured.role}", centered);
+                PlaceTop(MakeRaw(page, "Featured", PortraitFactory.Get(featured), Color.white).rectTransform, aw / 2 - 130, 70, 260, 260);
+                PlaceTop(MakeText(page, "FeaturedName", $"Featured: {featured.displayName}, {featured.role}", 18,
+                    TextAnchor.MiddleCenter).rectTransform, 0, 335, aw, 30);
             }
 
             var rules = banner.Rules;
-            GUI.Label(new Rect(a.x, a.y + 370, a.width, 60),
+            PlaceTop(MakeText(page, "Rates",
                 $"5-star 3%  ·  4-star 12%  ·  3-star 85%\n5-star guaranteed within {rules.HardPity - pity.pullsSinceTop} pulls  ·  10-pull: at least one 4-star",
-                centered);
+                18, TextAnchor.MiddleCenter, wrap: true).rectTransform, 0, 370, aw, 60);
 
             bool canOne = Root.Profile.glimmer >= SummonRules.CostFor(1);
             bool canTen = Root.Profile.glimmer >= SummonRules.CostFor(ProfileRules.MultiPullSize);
-            GUI.enabled = canOne;
-            if (GUI.Button(new Rect(a.x + 20, a.y + 440, a.width / 2 - 30, 100), $"Summon x1\n{SummonRules.CostFor(1)}", button))
-                DoSummon(1);
-            GUI.enabled = canTen;
-            if (GUI.Button(new Rect(a.x + a.width / 2 + 10, a.y + 440, a.width / 2 - 30, 100), $"Summon x10\n{SummonRules.CostFor(10)}", button))
-                DoSummon(ProfileRules.MultiPullSize);
-            GUI.enabled = true;
+            var one = MakeButton(page, "Summon1", $"Summon x1\n{SummonRules.CostFor(1)}", 20, () => DoSummon(1), interactable: canOne);
+            PlaceTop((RectTransform)one.transform, 20, 440, aw / 2 - 30, 100);
+            var ten = MakeButton(page, "Summon10", $"Summon x10\n{SummonRules.CostFor(ProfileRules.MultiPullSize)}", 20,
+                () => DoSummon(ProfileRules.MultiPullSize), interactable: canTen);
+            PlaceTop((RectTransform)ten.transform, aw / 2 + 10, 440, aw / 2 - 30, 100);
 
-            if (lastPull != null)
+            if (lastPull == null) return;
+            PlaceTop(MakeText(page, "ResultsTitle", "Results", 26, TextAnchor.UpperLeft, FontStyle.Bold).rectTransform, 0, 555, aw, 30);
+            const float cell = 128f;
+            for (int i = 0; i < lastPull.Count; i++)
             {
-                GUI.Label(new Rect(a.x, a.y + 555, a.width, 30), "Results", h2);
-                const float cell = 128f;
-                for (int i = 0; i < lastPull.Count; i++)
-                {
-                    var o = lastPull[i];
-                    var c = Root.Character(o.UnitId);
-                    if (c == null) continue;
-                    var r = new Rect(a.x + (i % 5) * (cell + 8), a.y + 590 + (i / 5) * (cell + 40), cell, cell);
-                    GUI.DrawTexture(r, PortraitFactory.Get(c));
-                    string tag = o.Kind == PullOutcomeKind.NewUnit ? "NEW!"
-                        : o.Kind == PullOutcomeKind.LimitBreak ? $"LB {o.Value}"
-                        : $"+{o.Value}";
-                    GUI.Label(new Rect(r.x, r.yMax, cell, 36), $"{new string('*', o.Stars)} {tag}", centered);
-                }
+                var o = lastPull[i];
+                var c = Root.Character(o.UnitId);
+                if (c == null) continue;
+                float x = (i % 5) * (cell + 8), y = 590 + (i / 5) * (cell + 40);
+                PlaceTop(MakeRaw(page, "Pull" + i, PortraitFactory.Get(c), Color.white).rectTransform, x, y, cell, cell);
+                string tag = o.Kind == PullOutcomeKind.NewUnit ? "NEW!"
+                    : o.Kind == PullOutcomeKind.LimitBreak ? $"LB {o.Value}"
+                    : $"+{o.Value}";
+                PlaceTop(MakeText(page, "PullTag" + i, $"{new string('*', o.Stars)} {tag}", 18, TextAnchor.MiddleCenter).rectTransform,
+                    x, y + cell, cell, 36);
             }
         }
 
@@ -182,114 +227,130 @@ namespace PinballRpg.Runtime
                 return;
             }
             lastPull = result;
+            Rebuild();
             int top = result.Max(r => r.Stars);
             Toast(top >= 5 ? "A 5-star answered the call!" : top == 4 ? "A 4-star joined you." : "New recruits arrived.");
         }
 
-        void DrawCollection(Rect a)
+        void BuildCollection()
         {
             var all = Root.Roster.characters.Where(c => c != null).OrderByDescending(c => c.stars).ThenBy(c => c.displayName).ToList();
             int owned = all.Count(c => ProfileRules.Find(Root.Profile, c.id) != null);
-            GUI.Label(new Rect(a.x, a.y, a.width, 34), $"Collection  {owned}/{all.Count}", h2);
+            PlaceTop(MakeText(page, "Title", $"Collection  {owned}/{all.Count}", 26, TextAnchor.UpperLeft, FontStyle.Bold).rectTransform,
+                0, 0, W - 40, 34);
 
             const float cw = 210f, ch = 280f;
-            int perRow = 3;
-            int rows = Mathf.CeilToInt(all.Count / (float)perRow);
-            var view = new Rect(0, 0, a.width - 20, rows * (ch + 20));
-            scroll = GUI.BeginScrollView(new Rect(a.x, a.y + 44, a.width, a.height - 44), scroll, view);
+            const int perRow = 3;
+            var content = MakeScroll(page, "Scroll", out _);
+            PlaceBand((RectTransform)content.parent, 0, 0, 44, 0);
             for (int i = 0; i < all.Count; i++)
             {
                 var c = all[i];
                 var unit = ProfileRules.Find(Root.Profile, c.id);
-                var r = new Rect((i % perRow) * (cw + 20), (i / perRow) * (ch + 20), cw, ch);
-                if (DrawCard(r, c, unit?.limitBreak ?? 0, owned: unit != null) && unit != null) detail = c;
+                MakeCard(content, (i % perRow) * (cw + 20), (i / perRow) * (ch + 20), cw, c, unit?.limitBreak ?? 0,
+                    owned: unit != null, onTap: unit != null ? () => { detail = c; Rebuild(); } : (UnityEngine.Events.UnityAction)null);
             }
-            GUI.EndScrollView();
+            SetContentHeight(content, Mathf.CeilToInt(all.Count / (float)perRow) * (ch + 20));
         }
 
-        void DrawParty(Rect a)
+        void BuildParty()
         {
-            GUI.Label(new Rect(a.x, a.y, a.width, 34), "Party (tap a slot to clear it, tap a character to add)", body);
+            PlaceTop(MakeText(page, "Hint", "Party (tap a slot to clear it, tap a character to add)", 20, TextAnchor.UpperLeft,
+                wrap: true).rectTransform, 0, 0, W - 40, 34);
             for (int i = 0; i < 3; i++)
             {
-                var r = new Rect(a.x + i * 230, a.y + 44, 210, 280);
-                if (i < partyDraft.Count)
+                int slot = i;
+                var c = i < partyDraft.Count ? Root.Character(partyDraft[i]) : null;
+                if (c != null)
                 {
-                    var c = Root.Character(partyDraft[i]);
-                    if (c != null && DrawCard(r, c, Root.LimitBreakOf(c.id), owned: true)) partyDraft.RemoveAt(i);
+                    MakeCard(page, i * 230, 44, 210, c, Root.LimitBreakOf(c.id), owned: true,
+                        onTap: () => { partyDraft.RemoveAt(slot); Rebuild(); });
                 }
                 else
                 {
-                    GUI.Box(r, "Empty");
+                    var empty = MakeImage(page, "Empty" + i, Panel);
+                    PlaceTop(empty.rectTransform, i * 230, 44, 210, 280);
+                    Stretch(MakeText(empty.transform, "Label", "Empty", 20, TextAnchor.MiddleCenter).rectTransform);
                 }
             }
 
             var ownedDefs = Root.Profile.units.Select(u => Root.Character(u.unitId)).Where(c => c != null)
                 .OrderByDescending(c => c.stars).ThenBy(c => c.displayName).ToList();
             const float cell = 128f;
-            var view = new Rect(0, 0, a.width - 20, Mathf.CeilToInt(ownedDefs.Count / 5f) * (cell + 44));
-            scroll = GUI.BeginScrollView(new Rect(a.x, a.y + 340, a.width, a.height - 460), scroll, view);
+            var content = MakeScroll(page, "Scroll", out _);
+            PlaceBand((RectTransform)content.parent, 0, 0, 340, 120);
             for (int i = 0; i < ownedDefs.Count; i++)
             {
                 var c = ownedDefs[i];
-                var r = new Rect((i % 5) * (cell + 8), (i / 5) * (cell + 44), cell, cell);
+                float x = (i % 5) * (cell + 8), y = (i / 5) * (cell + 44);
                 bool inParty = partyDraft.Contains(c.id);
-                var prev = GUI.color;
-                if (inParty) GUI.color = new Color(1, 1, 1, 0.35f);
-                if (GUI.Button(r, PortraitFactory.Get(c)) && !inParty)
+                var b = MakeTextureButton(content, "Unit" + i, PortraitFactory.Get(c), () =>
                 {
-                    if (partyDraft.Count < 3) partyDraft.Add(c.id);
+                    if (partyDraft.Contains(c.id)) return;
+                    if (partyDraft.Count < 3) { partyDraft.Add(c.id); Rebuild(); }
                     else Toast("The party is full. Tap a slot to clear it first.");
-                }
-                GUI.color = prev;
-                GUI.Label(new Rect(r.x, r.yMax, cell, 40), c.displayName, centered);
+                }, inParty ? new Color(1f, 1f, 1f, 0.35f) : Color.white);
+                PlaceTop((RectTransform)b.transform, x, y, cell, cell);
+                PlaceTop(MakeText(content, "Name" + i, c.displayName, 18, TextAnchor.MiddleCenter).rectTransform, x, y + cell, cell, 40);
             }
-            GUI.EndScrollView();
+            SetContentHeight(content, Mathf.CeilToInt(ownedDefs.Count / 5f) * (cell + 44));
 
-            GUI.enabled = partyDraft.Count > 0;
-            if (GUI.Button(new Rect(a.x + 60, a.yMax - 110, a.width - 120, 100), "Save party", bigButton))
+            var save = MakeButton(page, "Save", "Save party", 30, () =>
+            {
                 Toast(Root.SetParty(partyDraft) ? "Party saved." : "That party isn't valid.");
-            GUI.enabled = true;
+            }, interactable: partyDraft.Count > 0, style: FontStyle.Bold);
+            PlaceBottom((RectTransform)save.transform, 60, 10, W - 160, 100);
         }
 
-        // ---- widgets ------------------------------------------------------------
+        // ---- widgets ----------------------------------------------------------------
 
-        /// A character card. Returns true when tapped.
-        bool DrawCard(Rect r, CharacterDef c, int limitBreak, bool owned)
+        /// A character card at (x, y) in the parent, `width` wide and width + 70 tall.
+        void MakeCard(Transform parent, float x, float y, float width, CharacterDef c, int limitBreak, bool owned,
+                      UnityEngine.Events.UnityAction onTap)
         {
-            var prev = GUI.color;
-            if (!owned) GUI.color = new Color(0.25f, 0.25f, 0.3f, 1f);
-            bool clicked = GUI.Button(new Rect(r.x, r.y, r.width, r.width), PortraitFactory.Get(c));
-            GUI.color = prev;
+            var tint = owned ? Color.white : new Color(0.25f, 0.25f, 0.3f, 1f);
+            var portrait = MakeTextureButton(parent, "Card_" + c.id, PortraitFactory.Get(c), onTap ?? (() => { }), tint);
+            portrait.interactable = onTap != null;
+            if (onTap == null)
+            {
+                // Not tappable, but keep the owned/locked tint instead of the disabled look.
+                var colors = portrait.colors;
+                colors.disabledColor = tint;
+                portrait.colors = colors;
+            }
+            PlaceTop((RectTransform)portrait.transform, x, y, width, width);
             string name = owned ? c.displayName : "???";
             string stars = new string('*', c.stars) + (owned && limitBreak > 0 ? $"  LB{limitBreak}" : "");
-            GUI.Label(new Rect(r.x, r.y + r.width, r.width, 30), name, centered);
-            GUI.Label(new Rect(r.x, r.y + r.width + 28, r.width, 30), stars, new GUIStyle(centered) { normal = { textColor = PortraitFactory.RarityColor(c.stars) } });
-            return clicked;
+            PlaceTop(MakeText(parent, "CardName", name, 18, TextAnchor.MiddleCenter).rectTransform, x, y + width, width, 30);
+            var starText = MakeText(parent, "CardStars", stars, 18, TextAnchor.MiddleCenter);
+            starText.color = PortraitFactory.RarityColor(c.stars);
+            PlaceTop(starText.rectTransform, x, y + width + 28, width, 30);
         }
 
-        void DrawDetail(CharacterDef c, float h)
+        void BuildDetail(CharacterDef c)
         {
-            var box = new Rect(30, 120, W - 60, h - 280);
-            var prev = GUI.color;
-            GUI.color = new Color(0, 0, 0, 0.85f);
-            GUI.DrawTexture(new Rect(0, 0, W, h), SpriteFactory.White);
-            GUI.color = prev;
-            GUI.Box(box, "");
+            var dim = MakeImage(overlay, "Dim", new Color(0f, 0f, 0f, 0.85f), raycast: true);   // blocks taps behind
+            Stretch(dim.rectTransform);
+            var box = MakeImage(overlay, "Box", Panel);
+            PlaceBand(box.rectTransform, 30, 30, 120, 160);
+            float bw = W - 60;
 
             int lb = Root.LimitBreakOf(c.id);
             float mult = ProfileRules.StatMultiplier(lb);
-            GUI.DrawTexture(new Rect(box.x + box.width / 2 - 160, box.y + 20, 320, 320), PortraitFactory.Get(c));
-            float y = box.y + 350;
-            GUI.Label(new Rect(box.x, y, box.width, 50), c.displayName, h1);
-            GUI.Label(new Rect(box.x, y + 50, box.width, 30), $"{new string('*', c.stars)}  {c.role}  ·  Limit break {lb}/{ProfileRules.MaxLimitBreak}", centered);
-            GUI.Label(new Rect(box.x + 30, y + 95, box.width - 60, 120),
+            PlaceTop(MakeRaw(box.transform, "Portrait", PortraitFactory.Get(c), Color.white).rectTransform, bw / 2 - 160, 20, 320, 320);
+            const float y = 350f;
+            PlaceTop(MakeText(box.transform, "Name", c.displayName, 40, TextAnchor.MiddleCenter, FontStyle.Bold).rectTransform, 0, y, bw, 50);
+            PlaceTop(MakeText(box.transform, "Meta",
+                $"{new string('*', c.stars)}  {c.role}  ·  Limit break {lb}/{ProfileRules.MaxLimitBreak}", 18,
+                TextAnchor.MiddleCenter).rectTransform, 0, y + 50, bw, 30);
+            PlaceTop(MakeText(box.transform, "Stats",
                 $"HP {Mathf.RoundToInt(c.maxHp * mult)}    Attack {c.attack * mult:0.#}    Gauge {c.skillGaugeNeed:0} hits\n" +
-                $"Skill: {c.skill.displayName} ({SkillText(c.skill)})", body);
+                $"Skill: {c.skill.displayName} ({SkillText(c.skill)})", 20, TextAnchor.UpperLeft, wrap: true).rectTransform,
+                30, y + 95, bw - 60, 120);
             if (!string.IsNullOrEmpty(c.bio))
-                GUI.Label(new Rect(box.x + 30, y + 190, box.width - 60, 90), c.bio, small);
-            if (GUI.Button(new Rect(box.x + box.width / 2 - 120, box.yMax - 100, 240, 80), "Close", button))
-                detail = null;
+                PlaceTop(MakeText(box.transform, "Bio", c.bio, 16, TextAnchor.UpperLeft, wrap: true).rectTransform, 30, y + 190, bw - 60, 90);
+            var close = MakeButton(box.transform, "Close", "Close", 20, () => { detail = null; Rebuild(); });
+            PlaceBottom((RectTransform)close.transform, bw / 2 - 120, 20, 240, 80);
         }
 
         static string SkillText(SkillDef s)
