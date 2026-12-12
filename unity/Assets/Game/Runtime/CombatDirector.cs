@@ -10,6 +10,11 @@ namespace PinballRpg.Runtime
     {
         public CharacterDef Def;
         public SkillGauge Gauge;
+        /// This hero's attack in this fight (level, limit break and party attack bonuses applied).
+        public float Attack;
+        /// Gauge multiplier from this hero's own abilities (passive, and leader ability if leading).
+        public float GaugeGain = 1f;
+        public bool IsLeader;
     }
 
     /// Owns one fight: builds the field, runs waves and enemy patterns, routes
@@ -90,8 +95,15 @@ namespace PinballRpg.Runtime
 
         readonly Dictionary<Collider2D, EnemyUnit> enemyByCollider = new Dictionary<Collider2D, EnemyUnit>();
         PhysicsTuning t;
-        float baseDamage, stressTimer, nextWaveTimer = -1f;
-        readonly List<Ability> partyAbilities = new List<Ability>();
+        float stressTimer, nextWaveTimer = -1f;
+        List<Ability> partyAbilities = new List<Ability>();
+
+        // Followers: ghost balls that replay the leader's trail (Core/TrailBalls.cs).
+        readonly Trail trail = new Trail();
+        readonly HitGate followerGate = new HitGate(FollowerRules.RehitCooldown);
+        readonly List<SpriteRenderer> followers = new List<SpriteRenderer>();
+        /// Follower positions in px (for the HUD or tests); only meaningful while visible.
+        public readonly List<Vector2> FollowerPositionsPx = new List<Vector2>();
         float damageTakenMult = 1f;
 
         /// `statMultiplierOf` (optional) returns a character's stat multiplier (limit break and level).
@@ -113,19 +125,43 @@ namespace PinballRpg.Runtime
             PowerInput.Thresholds = t.powerLevelThresholds;
             PowerInput.Released += OnPowerFlip;
 
+            // Slot 1 is the leader: the main ball. The other two heroes are the follower balls.
             var members = setup.party.Where(c => c != null).ToList();
-            foreach (var c in members)
+            float Mult(CharacterDef c) => statMultiplierOf != null ? statMultiplierOf(c) : 1f;
+            Ability ToAbility(AbilityDef a) => a != null ? a.ToCore() : default;
+            var leaderAbility = members.Count > 0 ? ToAbility(members[0].leaderAbility) : default;
+            partyAbilities = AbilityRules.InEffect(members.Select(c => ToAbility(c.ability)).ToList(), leaderAbility);
+            damageTakenMult = AbilityRules.DamageTakenMultiplier(partyAbilities);
+            float attackMult = AbilityRules.AttackMultiplier(partyAbilities);
+            for (int i = 0; i < members.Count; i++)
             {
-                var m = new PartyMember { Def = c, Gauge = new SkillGauge(c.skillGaugeNeed) };
-                var own = c.ability != null ? c.ability.ToCore() : default;
-                m.Gauge.Add(c.skillGaugeNeed * AbilityRules.StartingGauge(own));
-                partyAbilities.Add(own);
+                var c = members[i];
+                var own = ToAbility(c.ability);
+                var m = new PartyMember
+                {
+                    Def = c,
+                    Gauge = new SkillGauge(c.skillGaugeNeed),
+                    Attack = c.attack * Mult(c) * attackMult,
+                    IsLeader = i == 0,
+                    GaugeGain = AbilityRules.GaugeGain(own) * (i == 0 ? AbilityRules.GaugeGain(leaderAbility) : 1f),
+                };
+                float start = AbilityRules.StartingGauge(own) + (i == 0 ? AbilityRules.StartingGauge(leaderAbility) : 0f);
+                m.Gauge.Add(c.skillGaugeNeed * Mathf.Min(1f, start));
                 Party.Add(m);
             }
-            damageTakenMult = AbilityRules.DamageTakenMultiplier(partyAbilities);
-            float Mult(CharacterDef c) => statMultiplierOf != null ? statMultiplierOf(c) : 1f;
-            Health = new PartyHealth(Mathf.Max(1, Mathf.RoundToInt(members.Sum(c => c.maxHp * Mult(c)))));
-            baseDamage = members.Count > 0 ? members.Average(c => c.attack * Mult(c)) : 10f;
+            Health = new PartyHealth(Mathf.Max(1, Mathf.RoundToInt(
+                members.Sum(c => c.maxHp * Mult(c)) * AbilityRules.HpMultiplier(partyAbilities))));
+            if (members.Count > 0) Ball.GetComponent<SpriteRenderer>().color = members[0].color;
+            for (int i = 1; i < members.Count && i <= FollowerRules.MaxFollowers; i++)
+            {
+                var go = SpriteFactory.Make("Follower" + i, SpriteFactory.Circle, members[i].color, 2);
+                go.transform.SetParent(transform, false);
+                go.transform.localScale = Vector3.one * (t.ballRadius * 2 * FollowerRules.VisualScale * PxSpace.Scale);
+                var sr = go.GetComponent<SpriteRenderer>();
+                sr.enabled = false;
+                followers.Add(sr);
+                FollowerPositionsPx.Add(Vector2.zero);
+            }
             Clock = new CombatClock(setup.stage.timeLimitSeconds);
 
             SpawnWave(0);
@@ -192,8 +228,13 @@ namespace PinballRpg.Runtime
 
         // ---- loop -------------------------------------------------------------
 
-        void RespawnBall() =>
+        void RespawnBall()
+        {
             Ball.Respawn(FieldLayout.BallSpawn, new Vector2(Random.Range(-300f, 300f), 0f));
+            // Followers vanish and come back with the main ball: start a fresh trail.
+            trail.Clear();
+            foreach (var f in followers) f.enabled = false;
+        }
 
         void FixedUpdate()
         {
@@ -250,6 +291,7 @@ namespace PinballRpg.Runtime
 
             float dt = Time.deltaTime;
             Clock.Tick(dt);
+            UpdateFollowers();
             foreach (var e in Enemies.ToList())
                 if (e.Alive && e.Tick(dt, out var action)) Perform(e, action);
 
@@ -279,9 +321,49 @@ namespace PinballRpg.Runtime
         {
             if (Outcome != CombatOutcome.Ongoing) return;
             if (!enemyByCollider.TryGetValue(other, out var e) || !e.Alive) return;
+            HitEnemy(e, 0);
+            Ball.Kick(Ball.PositionPx - e.PositionPx, t.bumperKick);
+        }
+
+        /// Moves the follower balls along the leader's trail and lets them hit what they pass.
+        void UpdateFollowers()
+        {
+            if (followers.Count == 0) return;
+            float now = Time.time;
+            Vector2 lead = PxSpace.ToPx(Ball.transform.position);   // interpolated, matches what's drawn
+            trail.Record(now, lead.x, lead.y);
+            for (int i = 0; i < followers.Count; i++)
+            {
+                var sr = followers[i];
+                if (!trail.TrySample(now - FollowerRules.Delay(i), out float x, out float y))
+                {
+                    sr.enabled = false;
+                    continue;
+                }
+                var p = new Vector2(x, y);
+                sr.enabled = true;
+                sr.transform.position = PxSpace.ToWorld(p);
+                FollowerPositionsPx[i] = p;
+                int hitter = i + 1;   // party index of this follower's hero
+                foreach (var e in Enemies)
+                {
+                    if (!e.Alive || !FollowerRules.Touches(x, y, t.ballRadius, e.PositionPx.x, e.PositionPx.y, e.Def.radiusPx)) continue;
+                    if (!followerGate.TryHit(hitter, e.GetInstanceID(), now)) continue;
+                    HitEnemy(e, hitter);
+                    if (Outcome != CombatOutcome.Ongoing) return;
+                }
+            }
+        }
+
+        /// One ball hit: party index `hitter` 0 is the leader's main ball, 1 and 2 the followers.
+        void HitEnemy(EnemyUnit e, int hitter)
+        {
+            if (hitter >= Party.Count) return;
+            var hero = Party[hitter];
             Hits++;
             Combo.Hit();
-            foreach (var m in Party) m.Gauge.Add(AbilityRules.GaugeGain(m.Def.ability != null ? m.Def.ability.ToCore() : default));
+            for (int j = 0; j < Party.Count; j++)
+                Party[j].Gauge.Add(FollowerRules.GaugeFor(j, hitter) * Party[j].GaugeGain);
 
             if (Powered)
             {
@@ -293,15 +375,15 @@ namespace PinballRpg.Runtime
                 if (e.BarrierUp) e.BreakBarrier();
             }
             float abilityMult = AbilityRules.DamageMultiplier(partyAbilities, Combo.Count, Powered, e.Def.isBoss);
-            int dmg = CombatMath.HitDamage(baseDamage * abilityMult, Combo.Count, PowerMultiplier);
+            float attack = FollowerRules.BallAttack(hero.Attack, hero.IsLeader);
+            int dmg = CombatMath.HitDamage(attack * abilityMult, Combo.Count, PowerMultiplier);
             int dealt = EnemyRules.DamageThroughBarrier(dmg, e.BarrierUp, Powered);
             if (Fx != null)
             {
                 if (dealt == 0 && dmg > 0) Fx.Blocked(e.PositionPx);
-                else Fx.Hit(e.PositionPx, e.Def.color, dealt, Powered);
+                else Fx.Hit(e.PositionPx, hero.IsLeader ? e.Def.color : hero.Def.color, dealt, Powered);
             }
             DamageEnemy(e, dealt);
-            Ball.Kick(Ball.PositionPx - e.PositionPx, t.bumperKick);
         }
 
         void DamageEnemy(EnemyUnit e, int amount)

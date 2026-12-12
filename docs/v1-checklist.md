@@ -21,6 +21,9 @@ Tick the frame-rate box once a cool-phone run of the 3-minute stress test stays 
 - [ ] Combo counter rises on each hit, resets on drain, and raises damage per `CombatMath.ComboStep`.
 - [ ] Skill gauges charge from hits and combo; a full gauge fires the character's skill with its cut-in.
 - [ ] 3-character party: all three contribute stats and skills; shared HP pool.
+- [ ] Slot 1 is the leader: the main ball takes the leader's color and the leader ability applies.
+- [ ] Two follower balls replay the main ball's trail, hit for 50% of their own hero's attack and fill their own gauge first.
+- [ ] Passive abilities: every hero's ability applies in fights (checked 2026-12-12 for Kestrel and Vanguard + Sorrel).
 - [ ] Enemies: attack, barrier and summon actions with a visible windup telegraph.
 - [ ] Power hits break barriers and interrupt windups.
 - [ ] Boss enrages below its HP threshold.
@@ -52,7 +55,7 @@ Tick the frame-rate box once a cool-phone run of the 3-minute stress test stays 
 - [ ] Profile saves after every pull, party change and fight result.
 - [ ] Killing the app mid-fight loses only that fight; the profile is intact on relaunch.
 - [ ] A corrupt save file is backed up and replaced with a new profile, not a crash.
-- [ ] Profile `version` field is checked on load, ready for migrations.
+- [x] Profile `version` field is checked on load, ready for migrations. (v1 to v2 migration checked 2026-12-12.)
 
 ## 5. Stability and performance
 
@@ -66,8 +69,8 @@ Tick the frame-rate box once a cool-phone run of the 3-minute stress test stays 
 
 ## 6. Build and release
 
-- [ ] Every `Runtime/` and `Editor/` script compiles in Unity 6.7 with no warnings that matter.
-- [ ] Core tests and EditMode tests pass in CI.
+- [x] Every `Runtime/` and `Editor/` script compiles in Unity 6.7 with no warnings that matter. (Through PR 25; re-check each batch.)
+- [x] Core tests and EditMode tests pass in CI. (84/84 EditMode in the editor through PR 25.)
 - [ ] `scripts/build-android` produces a release APK/AAB (arm64, IL2CPP) in one command.
 - [ ] Release build is signed with an upload keystore kept outside the repo.
 - [ ] App name, icon and package id are final.

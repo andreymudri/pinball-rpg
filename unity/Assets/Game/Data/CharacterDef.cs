@@ -28,5 +28,7 @@ namespace PinballRpg.Data
         public SkillDef skill = new SkillDef();
         [Tooltip("Passive ability, always on while this character is in the party.")]
         public AbilityDef ability = new AbilityDef();
+        [Tooltip("Leader ability: only in effect while this character is the party leader (slot 1, the main ball).")]
+        public AbilityDef leaderAbility = new AbilityDef();
     }
 }

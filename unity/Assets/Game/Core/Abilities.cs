@@ -19,6 +19,10 @@ namespace PinballRpg.Core
         GaugeBoost,
         /// This character's own skill gauge starts the fight Amount (fraction) full.
         StartCharged,
+        /// The party's max HP is Amount (fraction) higher. Party-wide; usually a leader ability.
+        PartyHp,
+        /// Every hero's attack is Amount (fraction) higher. Party-wide; usually a leader ability.
+        PartyAttack,
     }
 
     public readonly struct Ability
@@ -65,6 +69,29 @@ namespace PinballRpg.Core
                 foreach (var a in party)
                     if (a.Kind == AbilityKind.DamageReduction && a.Amount > 0f) cut += a.Amount;
             return Math.Max(MinDamageTaken, 1f - cut);
+        }
+
+        /// Multiplier on the party's max HP.
+        public static float HpMultiplier(IEnumerable<Ability> party) => 1f + Sum(party, AbilityKind.PartyHp);
+
+        /// Multiplier on every hero's attack.
+        public static float AttackMultiplier(IEnumerable<Ability> party) => 1f + Sum(party, AbilityKind.PartyAttack);
+
+        static float Sum(IEnumerable<Ability> party, AbilityKind kind)
+        {
+            float total = 0f;
+            if (party != null)
+                foreach (var a in party)
+                    if (a.Kind == kind && a.Amount > 0f) total += a.Amount;
+            return total;
+        }
+
+        /// The abilities a party has in effect: every member's passive plus the leader's (index 0) leader ability.
+        public static List<Ability> InEffect(IList<Ability> passives, Ability leaderAbility)
+        {
+            var list = new List<Ability>(passives ?? new Ability[0]);
+            if (leaderAbility.Kind != AbilityKind.None) list.Add(leaderAbility);
+            return list;
         }
 
         /// How much one hit adds to this character's own gauge.

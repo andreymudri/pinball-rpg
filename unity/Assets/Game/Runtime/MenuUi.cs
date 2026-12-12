@@ -182,6 +182,7 @@ namespace PinballRpg.Runtime
             var party = Root.PartyDefs();
             for (int i = 0; i < party.Count; i++)
                 MakeCard(page, i * 230, 180, 210, party[i], Root.LimitBreakOf(party[i].id), owned: true, onTap: null);
+            if (party.Count > 0) LeaderBadge(0, 180);
 
             int chosen = viewStage;
             var battle = MakeButton(page, "Battle", unlocked ? "BATTLE" : "LOCKED", 30, () =>
@@ -272,9 +273,19 @@ namespace PinballRpg.Runtime
             SetContentHeight(content, Mathf.CeilToInt(all.Count / (float)perRow) * (ch + 20));
         }
 
+        /// "LEADER" tag on the top-left of a party card: slot 1 is the main ball.
+        void LeaderBadge(float x, float y)
+        {
+            var badge = MakeImage(page, "Leader", new Color(1f, 0.82f, 0.3f, 0.95f));
+            PlaceTop(badge.rectTransform, x + 6, y + 6, 92, 28);
+            var label = MakeText(badge.transform, "Label", "LEADER", 16, TextAnchor.MiddleCenter, FontStyle.Bold);
+            label.color = new Color(0.15f, 0.1f, 0.05f);
+            Stretch(label.rectTransform);
+        }
+
         void BuildParty()
         {
-            PlaceTop(MakeText(page, "Hint", "Party (tap a slot to clear it, tap a character to add)", 20, TextAnchor.UpperLeft,
+            PlaceTop(MakeText(page, "Hint", "Slot 1 is the leader. Tap a slot to clear it, a character to add.", 18, TextAnchor.UpperLeft,
                 wrap: true).rectTransform, 0, 0, W - 40, 34);
             for (int i = 0; i < 3; i++)
             {
@@ -284,6 +295,7 @@ namespace PinballRpg.Runtime
                 {
                     MakeCard(page, i * 230, 44, 210, c, Root.LimitBreakOf(c.id), owned: true,
                         onTap: () => { partyDraft.RemoveAt(slot); Rebuild(); });
+                    if (i == 0) LeaderBadge(0, 44);
                 }
                 else
                 {
@@ -405,19 +417,19 @@ namespace PinballRpg.Runtime
             PlaceTop(MakeText(box.transform, "Stats",
                 $"HP {Mathf.RoundToInt(c.maxHp * mult)}    Attack {c.attack * mult:0.#}    Gauge {c.skillGaugeNeed:0} hits\n" +
                 $"Skill: {c.skill.displayName} ({SkillText(c.skill)})\n" +
-                AbilityText(c.ability), 20, TextAnchor.UpperLeft, wrap: true).rectTransform,
-                30, y + 95, bw - 60, 150);
+                AbilityText("Ability", c.ability) + "\n" + AbilityText("Leader", c.leaderAbility), 20, TextAnchor.UpperLeft,
+                wrap: true).rectTransform, 30, y + 95, bw - 60, 190);
             if (!string.IsNullOrEmpty(c.bio))
-                PlaceTop(MakeText(box.transform, "Bio", c.bio, 16, TextAnchor.UpperLeft, wrap: true).rectTransform, 30, y + 250, bw - 60, 90);
+                PlaceTop(MakeText(box.transform, "Bio", c.bio, 16, TextAnchor.UpperLeft, wrap: true).rectTransform, 30, y + 290, bw - 60, 90);
             var close = MakeButton(box.transform, "Close", "Close", 20, () => { detail = null; Rebuild(); });
             PlaceBottom((RectTransform)close.transform, bw / 2 - 120, 20, 240, 80);
         }
 
-        static string AbilityText(AbilityDef a)
+        static string AbilityText(string label, AbilityDef a)
         {
-            if (a == null || a.kind == AbilityKind.None) return "Ability: none";
+            if (a == null || a.kind == AbilityKind.None) return $"{label}: none";
             string name = string.IsNullOrEmpty(a.displayName) ? "" : a.displayName + " ";
-            return $"Ability: {name}({a.Describe()})";
+            return $"{label}: {name}({a.Describe()})";
         }
 
         static string SkillText(SkillDef s)
