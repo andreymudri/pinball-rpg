@@ -62,6 +62,9 @@ only, set it to **Both**.
    hitches is a one-off spike, such as GC or a first-time load. Hundreds of slow frames mean sustained lag.
 5. The log also has `gui_ms`, `fx_ms` and `sim_ms`: average CPU time per frame in the HUD, effects and combat code.
    If they add up to much less than the frame time (1000 / fps), the cost is in rendering or the GPU.
+6. `[perf2]` lines give Unity's own `main_ms`, `render_ms` and `gpu_ms` (development builds), the number of GC runs and
+   the battery temperature. Each frame over 50 ms also logs a `[hitch]` line (up to 5 every 10 s) with that frame's split
+   and whether a GC ran. If slowdowns grow with `temp_c`, the phone is throttling. Let it cool before comparing runs.
 
 ## CI
 
