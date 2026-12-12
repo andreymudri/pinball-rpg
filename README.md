@@ -60,6 +60,8 @@ only, set it to **Both**.
    If it dips, note the `particles` count at the time.
 4. Also read `hitch` and `worst` (HUD) or `hitch20`, `slow30` and `worst_ms` (log). A low `min` with a handful of
    hitches is a one-off spike, such as GC or a first-time load. Hundreds of slow frames mean sustained lag.
+5. The log also has `gui_ms`, `fx_ms` and `sim_ms`: average CPU time per frame in the HUD, effects and combat code.
+   If they add up to much less than the frame time (1000 / fps), the cost is in rendering or the GPU.
 
 ## CI
 

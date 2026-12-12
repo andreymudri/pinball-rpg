@@ -32,12 +32,9 @@ namespace PinballRpg.Runtime
 
         string SessionMinText() => Perf.SessionMinFps < 10000f ? Perf.SessionMinFps.ToString("0") : "-";
 
-        // Styles are built once. Every distinct font size makes Unity rasterize the font again into
-        // its dynamic atlas, so damage numbers use a few fixed sizes and get their pop from a
-        // matrix scale instead of a new font size every frame.
-        static readonly int[] NumberSizes = { 24, 30, 38, 44 };
+        // Styles are built once: new GUIStyles every OnGUI call are garbage, and a new font size
+        // makes Unity rasterize the font again.
         GUIStyle label, small, smallBtn, bigBtn, center, title, cutTitle;
-        GUIStyle[] numberStyles;
 
         void EnsureStyles()
         {
@@ -49,20 +46,19 @@ namespace PinballRpg.Runtime
             center = new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
             title = new GUIStyle(GUI.skin.label) { fontSize = 48, alignment = TextAnchor.MiddleCenter };
             cutTitle = new GUIStyle(title) { fontSize = 44 };
-            numberStyles = new GUIStyle[NumberSizes.Length];
-            for (int i = 0; i < NumberSizes.Length; i++)
-                numberStyles[i] = new GUIStyle(center) { fontSize = NumberSizes[i] };
         }
 
-        GUIStyle NumberStyle(float scale)
-        {
-            int want = Mathf.RoundToInt(26 * scale);
-            for (int i = 0; i < NumberSizes.Length; i++)
-                if (want <= NumberSizes[i]) return numberStyles[i];
-            return numberStyles[NumberSizes.Length - 1];
-        }
+        // Only GUI.* calls are used, so skip IMGUI's extra Layout pass every event.
+        void Awake() => useGUILayout = false;
 
         void OnGUI()
+        {
+            var sw = PerfMonitor.Begin();
+            try { DrawHud(); }
+            finally { PerfMonitor.End(sw, ref PerfMonitor.GuiTicks); }
+        }
+
+        void DrawHud()
         {
             var d = Director;
             if (d == null || d.Setup == null || Fx == null || Perf == null) return;
@@ -162,26 +158,7 @@ namespace PinballRpg.Runtime
             GUI.enabled = true;
             GUI.color = prevColor;
 
-            // Floating damage numbers
-            if (cam != null)
-            {
-                foreach (var n in Fx.Numbers)
-                {
-                    float k = n.Age / FxSystem.NumberLifetime;
-                    Vector3 sp = cam.WorldToScreenPoint(PxSpace.ToWorld(n.PositionPx));
-                    var gp = new Vector2(sp.x / GuiScale, (Screen.height - sp.y) / GuiScale - 60f * k);
-                    var style = NumberStyle(n.Scale);
-                    float pop = k < 0.15f ? 1f + (0.15f - k) * 3f : 1f;
-                    var saved = GUI.matrix;
-                    if (pop > 1f) GUIUtility.ScaleAroundPivot(new Vector2(pop, pop), gp * GuiScale);
-                    GUI.color = new Color(0, 0, 0, 0.6f * (1f - k));
-                    GUI.Label(new Rect(gp.x - 98, gp.y - 18, 200, 40), n.Text, style);
-                    GUI.color = new Color(n.Color.r, n.Color.g, n.Color.b, 1f - k * k);
-                    GUI.Label(new Rect(gp.x - 100, gp.y - 20, 200, 40), n.Text, style);
-                    GUI.matrix = saved;
-                }
-                GUI.color = prevColor;
-            }
+            // Damage numbers are world-space TextMeshes drawn by FxSystem, not IMGUI.
 
             // Skill cut-in: a colored band that slides in, holds, and slides out
             var cut = Fx.ActiveCutIn;
