@@ -39,7 +39,9 @@ so later dev builds don't use the upload key and the keystore path isn't saved i
 
 ## 4. Play Console path for a new personal account
 
-1. Create the app, and fill in the store listing, content rating, data safety ("no data collected") and a privacy policy URL.
+1. Create the app, and fill in the store listing, content rating and data safety ("no data collected").
+   For the privacy policy URL, use [privacy-policy.md](privacy-policy.md). Its GitHub link works only while the repo is
+   public. If the repo stays private, host the page somewhere public, such as GitHub Pages from a public repo or a Gist.
 2. Upload the `.aab` to a **closed testing** track.
 3. New personal accounts need **at least 12 testers opted in for 14 days in a row** before they can apply for production.
    Start this early, because it is the longest lead time in the release.
