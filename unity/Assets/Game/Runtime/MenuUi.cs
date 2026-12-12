@@ -401,7 +401,7 @@ namespace PinballRpg.Runtime
             PlaceTop(MakeText(box.transform, "Name", c.displayName, 40, TextAnchor.MiddleCenter, FontStyle.Bold).rectTransform, 0, y, bw, 50);
             PlaceTop(MakeText(box.transform, "Meta",
                 $"{new string('*', c.stars)}  {c.role}  ·  Lv {level}/{cap}  ·  LB {lb}/{ProfileRules.MaxLimitBreak}  ·  {xpLine}", 16,
-                TextAnchor.MiddleCenter).rectTransform, 0, y + 50, bw, 30);
+                TextAnchor.MiddleCenter, wrap: true).rectTransform, 20, y + 50, bw - 40, 40);
             PlaceTop(MakeText(box.transform, "Stats",
                 $"HP {Mathf.RoundToInt(c.maxHp * mult)}    Attack {c.attack * mult:0.#}    Gauge {c.skillGaugeNeed:0} hits\n" +
                 $"Skill: {c.skill.displayName} ({SkillText(c.skill)})", 20, TextAnchor.UpperLeft, wrap: true).rectTransform,
