@@ -15,6 +15,9 @@ namespace PinballRpg.Data
         public CharacterDef[] party = new CharacterDef[3];
         [Tooltip("Every collectible character.")]
         public RosterDef roster;
+        [Tooltip("The first summon banner.")]
         public BannerDef banner;
+        [Tooltip("More banners after the first, browsable on the Summon screen. Pity is kept per banner.")]
+        public System.Collections.Generic.List<BannerDef> banners = new System.Collections.Generic.List<BannerDef>();
     }
 }

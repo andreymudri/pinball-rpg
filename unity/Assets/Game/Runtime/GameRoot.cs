@@ -17,7 +17,12 @@ namespace PinballRpg.Runtime
 
         public CombatSetup Setup => setup;
         public RosterDef Roster { get; private set; }
-        public BannerDef Banner { get; private set; }
+        /// Every summon banner, in Summon-screen order; `Banner` is the one being viewed.
+        public List<BannerDef> Banners { get; private set; }
+        public int BannerIndex { get; private set; }
+        public BannerDef Banner => Banners[BannerIndex];
+
+        public void ShowBanner(int index) => BannerIndex = Mathf.Clamp(index, 0, Banners.Count - 1);
         public ProfileData Profile { get; private set; }
         public bool InBattle => director != null;
         /// Stages in play order: the setup's list, or just its single stage.
@@ -55,7 +60,10 @@ namespace PinballRpg.Runtime
             }
             // Setups saved before the roster existed: fall back to the built-in roster and banner.
             Roster = setup.roster != null ? setup.roster : DefaultContent.Roster();
-            Banner = setup.banner != null ? setup.banner : DefaultContent.Banner(Roster);
+            Banners = new List<BannerDef> { setup.banner != null ? setup.banner : DefaultContent.Banner(Roster) };
+            if (setup.banners != null)
+                foreach (var b in setup.banners)
+                    if (b != null && !Banners.Contains(b)) Banners.Add(b);
 
             Profile = ProfileStore.LoadOrCreate(() =>
                 ProfileRules.NewProfile(setup.party.Where(c => c != null).Select(c => (c.id, c.stars))));
