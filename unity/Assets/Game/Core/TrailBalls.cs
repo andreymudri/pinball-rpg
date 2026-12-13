@@ -110,8 +110,16 @@ namespace PinballRpg.Core
     /// guarantees follower hits: a trail sampled once per frame cuts the corner of a fast rebound.
     public sealed class HitReplay
     {
+        /// One leader hit: the target and where the leader's center was at contact.
+        public readonly struct Hit
+        {
+            public readonly int Target;
+            public readonly float X, Y;
+            public Hit(int target, float x, float y) { Target = target; X = x; Y = y; }
+        }
+
         readonly List<float> times = new List<float>();
-        readonly List<int> targets = new List<int>();
+        readonly List<Hit> hits = new List<Hit>();
         readonly float[] cursor;
 
         public HitReplay(int followers)
@@ -122,27 +130,27 @@ namespace PinballRpg.Core
 
         public int Pending => times.Count;
 
-        /// Records a leader hit on `target` at `time`.
-        public void Add(float time, int target)
+        /// Records a leader hit on `target` at `time`, with the leader's center (x, y) at contact.
+        public void Add(float time, int target, float x = 0f, float y = 0f)
         {
             times.Add(time);
-            targets.Add(target);
+            hits.Add(new Hit(target, x, y));
         }
 
         /// Forgets every recorded hit (the main ball drained or respawned).
         public void Clear()
         {
             times.Clear();
-            targets.Clear();
+            hits.Clear();
         }
 
-        /// Adds to `into` the targets follower `follower` reaches by `delayedTime` that it hasn't replayed yet.
-        public void Due(int follower, float delayedTime, List<int> into)
+        /// Adds to `into` the hits follower `follower` reaches by `delayedTime` that it hasn't replayed yet.
+        public void Due(int follower, float delayedTime, List<Hit> into)
         {
             if (follower < 0 || follower >= cursor.Length) return;
             float from = cursor[follower];
             for (int i = 0; i < times.Count; i++)
-                if (times[i] > from && times[i] <= delayedTime) into.Add(targets[i]);
+                if (times[i] > from && times[i] <= delayedTime) into.Add(hits[i]);
             if (delayedTime > from) cursor[follower] = delayedTime;
         }
 
@@ -153,7 +161,7 @@ namespace PinballRpg.Core
             while (n < times.Count && times[n] < time) n++;
             if (n == 0) return;
             times.RemoveRange(0, n);
-            targets.RemoveRange(0, n);
+            hits.RemoveRange(0, n);
         }
     }
 

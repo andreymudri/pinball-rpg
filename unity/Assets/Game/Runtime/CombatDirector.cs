@@ -102,7 +102,7 @@ namespace PinballRpg.Runtime
         readonly Trail trail = new Trail();
         readonly HitGate followerGate = new HitGate(FollowerRules.RehitCooldown);
         readonly HitReplay replay = new HitReplay(FollowerRules.MaxFollowers);
-        readonly List<int> dueHits = new List<int>();
+        readonly List<HitReplay.Hit> dueHits = new List<HitReplay.Hit>();
         // Per-fight enemy ids for the follower gate and replay (Object.GetInstanceID is obsolete in Unity 6.7).
         readonly Dictionary<EnemyUnit, int> enemyIds = new Dictionary<EnemyUnit, int>();
         readonly Dictionary<int, EnemyUnit> enemyById = new Dictionary<int, EnemyUnit>();
@@ -338,7 +338,12 @@ namespace PinballRpg.Runtime
             if (!enemyByCollider.TryGetValue(other, out var e) || !e.Alive) return;
             HitEnemy(e, 0);
             // Queue the hit for each follower to replay (the rebound point reaches the trail via Step).
-            if (followers.Count > 0 && enemyIds.TryGetValue(e, out int id)) replay.Add(Time.time, id);
+            // The physics position here is the contact point: followers are drawn there when they replay it.
+            if (followers.Count > 0 && enemyIds.TryGetValue(e, out int id))
+            {
+                Vector2 at = Ball.PositionPx;
+                replay.Add(Time.time, id, at.x, at.y);
+            }
             Ball.Kick(Ball.PositionPx - e.PositionPx, t.bumperKick);
         }
 
@@ -356,16 +361,25 @@ namespace PinballRpg.Runtime
                     sr.enabled = false;
                     continue;
                 }
+                int hitter = i + 1;   // party index of this follower's hero
+                dueHits.Clear();
+                replay.Due(i, now - FollowerRules.Delay(i), dueHits);
+                // A frame almost never lands on the rebound's physics step, so on the frame a replayed hit
+                // fires, draw the follower at the leader's recorded contact point instead of the trail sample.
+                if (dueHits.Count > 0)
+                {
+                    var last = dueHits[dueHits.Count - 1];
+                    x = last.X;
+                    y = last.Y;
+                }
                 var p = new Vector2(x, y);
                 sr.enabled = true;
                 sr.transform.position = PxSpace.ToWorld(p);
                 FollowerPositionsPx[i] = p;
-                int hitter = i + 1;   // party index of this follower's hero
                 // Replay the leader's hits this follower has reached (works at any ball speed)...
-                dueHits.Clear();
-                replay.Due(i, now - FollowerRules.Delay(i), dueHits);
-                foreach (int id in dueHits)
+                foreach (var hit in dueHits)
                 {
+                    int id = hit.Target;
                     if (!enemyById.TryGetValue(id, out var e) || e == null || !e.Alive) continue;
                     if (!followerGate.TryHit(hitter, id, now)) continue;
                     HitEnemy(e, hitter);
