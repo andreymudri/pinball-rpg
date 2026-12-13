@@ -42,6 +42,7 @@ Tick the frame-rate box once a cool-phone run of the 3-minute stress test stays 
 - [ ] Duplicates raise limit break up to 4 (+8 % stats each); copies past that convert to glimmer.
 - [ ] Collection shows owned and locked characters, stars and limit break.
 - [ ] Party editor: pick any 3 owned characters; the party is used in the next fight.
+- [ ] Daily missions: 3 a day (reset at local midnight), 100 glimmer each and a 200 bonus for all three; progress comes from fights.
 - [x] Gacha uses in-game currency only. No store, no ads, no purchase SDK in the shipped build.
 
 ## 3. Content

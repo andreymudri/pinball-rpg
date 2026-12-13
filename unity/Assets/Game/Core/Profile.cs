@@ -30,8 +30,8 @@ namespace PinballRpg.Core
     [Serializable]
     public class ProfileData
     {
-        /// 2: units gained level and xp.
-        public const int CurrentVersion = 2;
+        /// 2: units gained level and xp. 3: daily missions.
+        public const int CurrentVersion = 3;
         public int version = CurrentVersion;
         public int glimmer;
         public List<OwnedUnit> units = new List<OwnedUnit>();
@@ -39,6 +39,8 @@ namespace PinballRpg.Core
         public List<string> clearedStages = new List<string>();
         /// Unit ids in party order (up to 3).
         public List<string> party = new List<string>();
+        /// Today's missions; DailyRules.Refresh fills it (null in saves before version 3).
+        public DailyState daily;
     }
 
     public enum PullOutcomeKind { NewUnit, LimitBreak, ConvertedToGlimmer }

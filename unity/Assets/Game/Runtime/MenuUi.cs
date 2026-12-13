@@ -15,7 +15,7 @@ namespace PinballRpg.Runtime
     /// Disabling the component (during a fight) hides the canvas.
     public class MenuUi : MonoBehaviour
     {
-        enum Screen { Home, Summon, Collection, Party, Settings }
+        enum Screen { Home, Summon, Collection, Party, Daily, Settings }
 
         public GameRoot Root;
 
@@ -95,12 +95,12 @@ namespace PinballRpg.Runtime
             page = MakeRect(canvas, "Page");
             PlaceBand(page, 20, 20, 80, 120);
 
-            string[] tabs = { "Home", "Summon", "Collection", "Party", "Settings" };
+            string[] tabs = { "Home", "Summon", "Collection", "Party", "Daily", "Settings" };
             float tw = (W - 40) / tabs.Length;
             for (int i = 0; i < tabs.Length; i++)
             {
                 var s = (Screen)i;
-                var b = MakeButton(canvas, "Tab" + tabs[i], tabs[i], 18, () => { Sfx.Play(Sfx.Cue.Click, 0.5f, 0f); Go(s); });
+                var b = MakeButton(canvas, "Tab" + tabs[i], tabs[i], 16, () => { Sfx.Play(Sfx.Cue.Click, 0.5f, 0f); Go(s); });
                 PlaceBottom((RectTransform)b.transform, 20 + i * tw, 20, tw - 8, 90);
                 tabImages.Add((Image)b.targetGraphic);
             }
@@ -123,6 +123,7 @@ namespace PinballRpg.Runtime
         {
             current = s;
             detail = null;
+            if (s == Screen.Daily) Root.RefreshDaily();   // the date may have rolled over
             if (s == Screen.Party)
             {
                 partyDraft.Clear();
@@ -149,6 +150,7 @@ namespace PinballRpg.Runtime
                 case Screen.Summon: BuildSummon(); break;
                 case Screen.Collection: BuildCollection(); break;
                 case Screen.Party: BuildParty(); break;
+                case Screen.Daily: BuildDaily(); break;
                 case Screen.Settings: BuildSettings(); break;
             }
             if (detail != null) BuildDetail(detail);
@@ -280,6 +282,45 @@ namespace PinballRpg.Runtime
                     owned: unit != null, onTap: unit != null ? () => { detail = c; Rebuild(); } : (UnityEngine.Events.UnityAction)null);
             }
             SetContentHeight(content, Mathf.CeilToInt(all.Count / (float)perRow) * (ch + 20));
+        }
+
+        void BuildDaily()
+        {
+            float aw = W - 40;
+            PlaceTop(MakeText(page, "Title", "Daily missions", 26, TextAnchor.UpperLeft, FontStyle.Bold).rectTransform, 0, 0, aw, 34);
+            PlaceTop(MakeText(page, "Hint", "New missions every day at midnight (local time).", 18, TextAnchor.UpperLeft).rectTransform,
+                0, 36, aw, 26);
+            var daily = Root.Profile.daily;
+            if (daily?.missions == null) return;
+            for (int i = 0; i < daily.missions.Count; i++)
+            {
+                var m = daily.missions[i];
+                float y = 80 + i * 130;
+                var row = MakeImage(page, "Mission" + i, Panel);
+                PlaceTop(row.rectTransform, 0, y, aw, 116);
+                PlaceTop(MakeText(row.transform, "What", DailyRules.Describe(m), 22, TextAnchor.UpperLeft, wrap: true).rectTransform,
+                    20, 14, aw - 260, 56);
+                PlaceTop(MakeText(row.transform, "Progress", $"{m.progress}/{m.target}   +{DailyRules.Reward} glimmer", 18,
+                    TextAnchor.UpperLeft).rectTransform, 20, 74, aw - 260, 28);
+                int index = i;
+                string label = m.claimed ? "Claimed" : m.Done ? "Claim" : "In progress";
+                var claim = MakeButton(row.transform, "Claim", label, 20, () =>
+                {
+                    int paid = Root.ClaimDaily(index);
+                    if (paid > 0) Toast($"+{paid} glimmer");
+                    Rebuild();
+                }, interactable: m.Done && !m.claimed);
+                PlaceTop((RectTransform)claim.transform, aw - 220, 18, 200, 80);
+            }
+            float by = 80 + daily.missions.Count * 130 + 10;
+            string bonusLabel = daily.bonusClaimed ? "Bonus claimed" : $"All three done: +{DailyRules.BonusReward} glimmer";
+            var bonus = MakeButton(page, "Bonus", bonusLabel, 22, () =>
+            {
+                int paid = Root.ClaimDaily(-1);
+                if (paid > 0) Toast($"+{paid} glimmer");
+                Rebuild();
+            }, interactable: DailyRules.CanClaimBonus(Root.Profile), style: FontStyle.Bold);
+            PlaceTop((RectTransform)bonus.transform, 0, by, aw, 90);
         }
 
         /// "LEADER" tag on the top-left of a party card: slot 1 is the main ball.
