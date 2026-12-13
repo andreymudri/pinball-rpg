@@ -59,7 +59,8 @@ namespace PinballRpg.Runtime
 
         Font font;
         RectTransform root;
-        Text topText, hpText, devText, powerLevelText;
+        Text topText, hpText, devText, powerLevelText, effectsText;
+        long lastEffectsKey = -1;
         Image hpFill, powerFill, flash;
         Text stressLabel, assistLabel, fxStressLabel;
         Button pauseButton;
@@ -133,6 +134,10 @@ namespace PinballRpg.Runtime
             hpRt.offsetMin = hpRt.offsetMax = Vector2.zero;
             hpText = MakeText(root, "Hp", 16, TextAnchor.UpperLeft);
             PlaceTop(hpText.rectTransform, 40, 78, 440, 24);
+            // Active timed effects: power flip, Guard and Echo skills.
+            effectsText = MakeText(root, "Effects", 18, TextAnchor.UpperLeft);
+            effectsText.color = new Color(1f, 0.85f, 0.35f);
+            PlaceTop(effectsText.rectTransform, 40, 102, 480, 26);
 
             pauseButton = MakeButton(root, "Pause", "II", 22, Color.white, () => Director.SetPaused(true)).button;
             PlaceTop((RectTransform)pauseButton.transform, 460, 24, 70, 60);
@@ -141,7 +146,7 @@ namespace PinballRpg.Runtime
             if (ShowDevStats)
             {
                 devText = MakeText(root, "Dev", 16, TextAnchor.UpperLeft);
-                PlaceTop(devText.rectTransform, 40, 104, 480, 100);
+                PlaceTop(devText.rectTransform, 40, 130, 480, 100);
                 var b1 = MakeButton(root, "Stress", "", 18, Color.white, () => Director.StressMode = !Director.StressMode);
                 PlaceTop((RectTransform)b1.button.transform, 540, 30, 150, 50);
                 stressLabel = b1.label;
@@ -338,6 +343,22 @@ namespace PinballRpg.Runtime
             rt.offsetMin = rt.offsetMax = Vector2.zero;
         }
 
+        /// "POWER x3 2.1s   GUARD 3.4s   ECHO 4.0s". Rebuilt only when a shown tenth changes, so no
+        /// string is allocated on frames where nothing visible changed.
+        void SetEffects(CombatDirector d, int powerX)
+        {
+            int p = powerX > 0 ? Mathf.CeilToInt(d.PowerTimer * 10f) : 0;
+            int g = Mathf.CeilToInt(d.GuardTimer * 10f), e = Mathf.CeilToInt(d.EchoTimer * 10f);
+            long key = ((long)powerX << 48) | ((long)p << 32) | ((long)g << 16) | (long)e;
+            if (key == lastEffectsKey) return;
+            lastEffectsKey = key;
+            string s = "";
+            if (p > 0) s += $"POWER x{powerX} {p / 10f:0.0}s   ";
+            if (g > 0) s += $"GUARD {g / 10f:0.0}s   ";
+            if (e > 0) s += $"ECHO {e / 10f:0.0}s";
+            effectsText.text = s;
+        }
+
         static void SetText(Text t, string s)
         {
             if (t != null && t.text != s) t.text = s;
@@ -367,12 +388,13 @@ namespace PinballRpg.Runtime
                 lastHp = d.Health.Current;
                 lastCombo = d.Combo.Count;
                 lastPowerX = powerX;
-                hpText.text = $"HP {d.Health.Current}/{d.Health.Max}   combo {d.Combo.Count}" + (powerX > 0 ? $"   POWER x{powerX}" : "");
+                hpText.text = $"HP {d.Health.Current}/{d.Health.Max}   combo {d.Combo.Count}";
                 float hpFrac = d.Health.Max > 0 ? (float)d.Health.Current / d.Health.Max : 0f;
                 hpFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(hpFrac), 1f);
                 hpFill.color = hpFrac > 0.3f ? new Color(0.35f, 0.85f, 0.45f) : new Color(0.95f, 0.3f, 0.25f);
             }
             pauseButton.interactable = ongoing && !d.Paused;
+            SetEffects(d, powerX);
 
             // Dev stats: 4 updates a second is plenty
             if (devText != null)

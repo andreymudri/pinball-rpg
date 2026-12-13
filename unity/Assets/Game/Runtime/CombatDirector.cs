@@ -76,6 +76,8 @@ namespace PinballRpg.Runtime
                 if (rb.sharedMaterial != null && seen.Add(rb.sharedMaterial)) Destroy(rb.sharedMaterial);
             foreach (var r in GetComponentsInChildren<ParticleSystemRenderer>(true))
                 if (r.sharedMaterial != null && seen.Add(r.sharedMaterial)) Destroy(r.sharedMaterial);
+            foreach (var r in GetComponentsInChildren<TrailRenderer>(true))
+                if (r.sharedMaterial != null && seen.Add(r.sharedMaterial)) Destroy(r.sharedMaterial);
         }
 
         public int WaveIndex { get; private set; }
@@ -111,6 +113,7 @@ namespace PinballRpg.Runtime
         readonly Dictionary<int, EnemyUnit> enemyById = new Dictionary<int, EnemyUnit>();
         int nextEnemyId;
         readonly List<SpriteRenderer> followers = new List<SpriteRenderer>();
+        readonly List<TrailRenderer> followerTrails = new List<TrailRenderer>();
         /// Follower positions in px (for the HUD or tests); only meaningful while visible.
         public readonly List<Vector2> FollowerPositionsPx = new List<Vector2>();
         float damageTakenMult = 1f;
@@ -169,6 +172,7 @@ namespace PinballRpg.Runtime
                 var sr = go.GetComponent<SpriteRenderer>();
                 sr.enabled = false;
                 followers.Add(sr);
+                followerTrails.Add(MakeFollowerTrail(go, members[i].color));
                 FollowerPositionsPx.Add(Vector2.zero);
             }
             Clock = new CombatClock(setup.stage.timeLimitSeconds);
@@ -254,6 +258,7 @@ namespace PinballRpg.Runtime
             trail.Clear();
             replay.Clear();
             foreach (var f in followers) f.enabled = false;
+            foreach (var tr in followerTrails) { tr.Clear(); tr.emitting = false; }
         }
 
         void FixedUpdate()
@@ -360,6 +365,23 @@ namespace PinballRpg.Runtime
             Ball.Kick(Ball.PositionPx - e.PositionPx, t.bumperKick);
         }
 
+        /// A short fading streak behind a follower ball, in its hero's color.
+        TrailRenderer MakeFollowerTrail(GameObject follower, Color color)
+        {
+            var tr = follower.AddComponent<TrailRenderer>();
+            var shader = Shader.Find("Sprites/Default");
+            if (shader != null) tr.sharedMaterial = new Material(shader);
+            tr.time = 0.12f;
+            tr.minVertexDistance = 0.05f;
+            tr.widthMultiplier = t.ballRadius * 2 * FollowerRules.VisualScale * PxSpace.Scale * 0.8f;
+            tr.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
+            tr.startColor = new Color(color.r, color.g, color.b, 0.6f);
+            tr.endColor = new Color(color.r, color.g, color.b, 0f);
+            tr.sortingOrder = 1;
+            tr.emitting = false;
+            return tr;
+        }
+
         /// Moves the follower balls along the leader's trail and lets them hit what they pass.
         void UpdateFollowers()
         {
@@ -386,8 +408,15 @@ namespace PinballRpg.Runtime
                     y = last.Y;
                 }
                 var p = new Vector2(x, y);
+                bool appearing = !sr.enabled;
                 sr.enabled = true;
                 sr.transform.position = PxSpace.ToWorld(p);
+                if (appearing)
+                {
+                    // Start the streak where the follower appears, not from where it vanished.
+                    followerTrails[i].Clear();
+                    followerTrails[i].emitting = true;
+                }
                 FollowerPositionsPx[i] = p;
                 // Replay the leader's hits this follower has reached (works at any ball speed)...
                 foreach (var hit in dueHits)
