@@ -277,8 +277,97 @@ namespace PinballRpg.Data
                 Wave((pyre, 360, 420)),
             };
 
-            enemies.AddRange(new[] { sprig, lantern, mireQueen, ember, basalt, pyre });
-            return new List<StageDef> { training, hollow, spire };
+            // Stage 4: Glasswind Reach, fast crystal swarms and a boss that keeps its shield up.
+            var shard = Enemy("shardling", "Shardling", 120, 34f, new Color(0.6f, 0.9f, 1f), false);
+            shard.firstActionDelay = 1.8f;
+            shard.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 28f, windup: 0.7f, cooldown: 3f));
+
+            var prism = Enemy("prism_warden", "Prism Warden", 380, 52f, new Color(0.8f, 0.7f, 1f), false);
+            prism.firstActionDelay = 2.5f;
+            prism.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Barrier, 4f, windup: 0.8f, cooldown: 2.5f));
+            prism.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 55f, windup: 1.4f, cooldown: 3.5f));
+
+            var gale = Enemy("gale_matriarch", "Gale Matriarch", 3600, 98f, new Color(0.5f, 0.8f, 0.95f), true);
+            gale.firstActionDelay = 2f;
+            gale.enrageBelowHpFraction = 0.45f;
+            gale.enrageSpeedMultiplier = 1.6f;
+            gale.summon = shard;
+            gale.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Barrier, 5f, windup: 1f, cooldown: 3f));
+            gale.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Summon, 3f, windup: 1f, cooldown: 3.5f));
+            gale.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 110f, windup: 1.6f, cooldown: 4f));
+
+            var reach = MakeStage("GlasswindReach", "glasswind_reach", "Glasswind Reach", 230f,
+                Wave((shard, 180, 340), (shard, 360, 280), (shard, 540, 340), (shard, 360, 480)),
+                Wave((prism, 360, 380), (shard, 200, 540), (shard, 520, 540)),
+                Wave((prism, 220, 360), (lantern, 360, 520), (prism, 500, 360)),
+                Wave((gale, 360, 420)));
+
+            // Stage 5: Hollowdeep Mines, armored enemies that reward power flips.
+            var mite = Enemy("gravel_mite", "Gravel Mite", 150, 36f, new Color(0.65f, 0.55f, 0.4f), false);
+            mite.firstActionDelay = 2f;
+            mite.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 32f, windup: 0.9f, cooldown: 3f));
+
+            var sentinel = Enemy("lode_sentinel", "Lode Sentinel", 560, 64f, new Color(0.7f, 0.6f, 0.25f), false);
+            sentinel.firstActionDelay = 3f;
+            sentinel.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Barrier, 6f, windup: 1f, cooldown: 2.5f));
+            sentinel.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 85f, windup: 2f, cooldown: 4f));
+
+            var engine = Enemy("deep_engine", "Deep Engine", 4300, 104f, new Color(0.55f, 0.45f, 0.35f), true);
+            engine.firstActionDelay = 2.5f;
+            engine.enrageBelowHpFraction = 0.4f;
+            engine.enrageSpeedMultiplier = 1.8f;
+            engine.summon = mite;
+            engine.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Barrier, 7f, windup: 1.2f, cooldown: 3f));
+            engine.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 130f, windup: 2f, cooldown: 4f));
+            engine.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Summon, 2f, windup: 1f, cooldown: 3.5f));
+            engine.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 190f, windup: 2.6f, cooldown: 5f));
+
+            var mines = MakeStage("HollowdeepMines", "hollowdeep_mines", "Hollowdeep Mines", 240f,
+                Wave((mite, 200, 360), (mite, 520, 360), (basalt, 360, 480)),
+                Wave((sentinel, 360, 380), (mite, 180, 560), (mite, 540, 560)),
+                Wave((sentinel, 220, 400), (ember, 360, 300), (sentinel, 500, 400)),
+                Wave((engine, 360, 420)));
+
+            // Stage 6: Starless Vault, the finale: a little of everything and the hardest boss.
+            var wisp = Enemy("void_wisp", "Void Wisp", 140, 34f, new Color(0.45f, 0.35f, 0.7f), false);
+            wisp.firstActionDelay = 1.5f;
+            wisp.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 36f, windup: 0.7f, cooldown: 2.8f));
+
+            var eclipse = Enemy("eclipse_knight", "Eclipse Knight", 520, 58f, new Color(0.3f, 0.25f, 0.45f), false);
+            eclipse.firstActionDelay = 2.5f;
+            eclipse.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 70f, windup: 1.4f, cooldown: 3f));
+            eclipse.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Barrier, 4f, windup: 0.8f, cooldown: 3f));
+
+            var crown = Enemy("hollow_crown", "The Hollow Crown", 5200, 108f, new Color(0.6f, 0.45f, 0.85f), true);
+            crown.firstActionDelay = 2f;
+            crown.enrageBelowHpFraction = 0.5f;
+            crown.enrageSpeedMultiplier = 1.8f;
+            crown.summon = wisp;
+            crown.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Summon, 3f, windup: 1f, cooldown: 3.5f));
+            crown.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 140f, windup: 1.8f, cooldown: 4f));
+            crown.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Barrier, 6f, windup: 1f, cooldown: 3f));
+            crown.pattern.Add(EnemyActionDef.Of(EnemyActionKind.Attack, 220f, windup: 2.6f, cooldown: 5f));
+
+            var vault = MakeStage("StarlessVault", "starless_vault", "Starless Vault", 260f,
+                Wave((wisp, 180, 340), (wisp, 540, 340), (shard, 360, 300), (mite, 360, 500)),
+                Wave((eclipse, 360, 380), (wisp, 200, 560), (wisp, 520, 560)),
+                Wave((eclipse, 220, 400), (prism, 360, 300), (sentinel, 500, 400)),
+                Wave((crown, 360, 420)));
+
+            enemies.AddRange(new[] { sprig, lantern, mireQueen, ember, basalt, pyre,
+                shard, prism, gale, mite, sentinel, engine, wisp, eclipse, crown });
+            return new List<StageDef> { training, hollow, spire, reach, mines, vault };
+        }
+
+        static StageDef MakeStage(string assetName, string id, string displayName, float timeLimit, params WaveDef[] waves)
+        {
+            var st = ScriptableObject.CreateInstance<StageDef>();
+            st.name = assetName;
+            st.id = id;
+            st.displayName = displayName;
+            st.timeLimitSeconds = timeLimit;
+            st.waves = new List<WaveDef>(waves);
+            return st;
         }
 
         static WaveDef Wave(params (EnemyDef def, float x, float y)[] spawns)
