@@ -20,6 +20,7 @@ namespace PinballRpg.Data
             setup.roster = Roster();
             setup.party = new[] { setup.roster.Find("vanguard"), setup.roster.Find("arcanist"), setup.roster.Find("ranger") };
             setup.banner = Banner(setup.roster);
+            setup.banners = new List<BannerDef> { StarfallBanner(setup.roster) };
             setup.stages = Stages(out enemies);
             setup.stage = setup.stages[0];
             return setup;
@@ -33,7 +34,7 @@ namespace PinballRpg.Data
         static SkillDef Echo(string name, float seconds) => new SkillDef { displayName = name, kind = SkillKind.Echo, duration = seconds };
         static SkillDef Surge(string name, float hits) => new SkillDef { displayName = name, kind = SkillKind.ComboSurge, amount = hits };
 
-        /// The original v1 roster: three 3-star starters, three 4-stars, three 5-stars.
+        /// The roster: the original nine (three per rarity), then a second wave of two per rarity.
         public static RosterDef Roster()
         {
             var r = ScriptableObject.CreateInstance<RosterDef>();
@@ -78,6 +79,32 @@ namespace PinballRpg.Data
                     "Sunward knight", PortraitShape.Shield, "Has never let a party fall while standing."),
                     "Giantslayer", AbilityKind.BossDamage, 0.25f),
                     "Dawn Aegis", AbilityKind.DamageReduction, 0.25f),
+
+                // Second wave of heroes.
+                WithLeader(WithAbility(Styled(Character("bramble", "Bramble", new Color(0.45f, 0.6f, 0.3f), 360, 9f, 14f, Guard("Thorn Hedge", 3f), 3),
+                    "Thornwarden", PortraitShape.Triangle, "Grows a hedge wherever the ball bounces twice."),
+                    "Deep Roots", AbilityKind.GaugeBoost, 0.15f),
+                    "Overgrowth", AbilityKind.PartyHp, 0.15f),
+                WithLeader(WithAbility(Styled(Character("pip", "Pip", new Color(0.9f, 0.5f, 0.55f), 260, 12f, 18f, Surge("Spring Coil", 12f), 3),
+                    "Tinkerer", PortraitShape.Circle, "Builds bumpers out of spare springs and good intentions."),
+                    "Wound Up", AbilityKind.ComboDamage, 0.15f, 15),
+                    "Clockwork Chain", AbilityKind.ComboDamage, 0.2f, 25),
+                WithLeader(WithAbility(Styled(Character("marrow", "Marrow", new Color(0.8f, 0.78f, 0.7f), 310, 15f, 24f, Strike("Grave Mark", 320f), 4),
+                    "Bone oracle", PortraitShape.Star, "Reads fortunes in cracked bones, mostly bad ones for bosses."),
+                    "Omen", AbilityKind.BossDamage, 0.2f),
+                    "Last Rites", AbilityKind.BossDamage, 0.35f),
+                WithLeader(WithAbility(Styled(Character("selka", "Selka", new Color(0.25f, 0.5f, 0.75f), 450, 11f, 18f, Heal("Undertow", 260f), 4),
+                    "Tidewarden", PortraitShape.Shield, "Pulls the wounded back from the edge like a receding wave."),
+                    "Slack Tide", AbilityKind.StartCharged, 0.3f),
+                    "Harbor Light", AbilityKind.PartyHp, 0.25f),
+                WithLeader(WithAbility(Styled(Character("vesper", "Vesper", new Color(0.75f, 0.7f, 1f), 400, 19f, 24f, Echo("Twin Comets", 7f), 5),
+                    "Starlight duelist", PortraitShape.Diamond, "Fights alongside two echoes of herself, a step behind."),
+                    "Comet Tail", AbilityKind.PowerDamage, 0.25f),
+                    "Constellation", AbilityKind.PartyAttack, 0.2f),
+                WithLeader(WithAbility(Styled(Character("orrin", "Orrin", new Color(0.6f, 0.55f, 0.5f), 620, 14f, 26f, Guard("Bastion", 6f), 5),
+                    "Stone colossus", PortraitShape.Hexagon, "Woke up under the arena and decided to stay."),
+                    "Granite Skin", AbilityKind.DamageReduction, 0.2f),
+                    "Mountain Stance", AbilityKind.DamageReduction, 0.3f),
             };
             return r;
         }
@@ -100,6 +127,16 @@ namespace PinballRpg.Data
             c.shape = shape;
             c.bio = bio;
             return c;
+        }
+
+        public static BannerDef StarfallBanner(RosterDef roster)
+        {
+            var b = ScriptableObject.CreateInstance<BannerDef>();
+            b.name = "StarfallBanner";
+            b.id = "starfall";
+            b.displayName = "Starfall Banner: Vesper";
+            b.featured = new List<CharacterDef> { roster.Find("vesper") };
+            return b;
         }
 
         public static BannerDef Banner(RosterDef roster)

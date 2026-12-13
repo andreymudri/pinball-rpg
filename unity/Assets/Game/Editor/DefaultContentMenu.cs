@@ -31,6 +31,7 @@ namespace PinballRpg.EditorTools
             foreach (var c in setup.roster.characters) AssetDatabase.CreateAsset(c, $"{ContentDir}/Characters/{c.name}.asset");
             AssetDatabase.CreateAsset(setup.roster, $"{ContentDir}/Roster.asset");
             AssetDatabase.CreateAsset(setup.banner, $"{ContentDir}/{setup.banner.name}.asset");
+            foreach (var b in setup.banners) AssetDatabase.CreateAsset(b, $"{ContentDir}/{b.name}.asset");
             setup.tuning.name = "PhysicsTuning";
             AssetDatabase.CreateAsset(setup.tuning, $"{ContentDir}/PhysicsTuning.asset");
             AssetDatabase.CreateAsset(setup, SetupPath);

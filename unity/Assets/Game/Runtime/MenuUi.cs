@@ -197,7 +197,16 @@ namespace PinballRpg.Runtime
             var banner = Root.Banner;
             var pity = ProfileRules.PityFor(Root.Profile, banner.id);
             float aw = W - 40;
-            PlaceTop(MakeText(page, "Banner", banner.displayName, 40, TextAnchor.MiddleCenter, FontStyle.Bold).rectTransform, 0, 10, aw, 50);
+            PlaceTop(MakeText(page, "Banner", banner.displayName, 34, TextAnchor.MiddleCenter, FontStyle.Bold).rectTransform, 70, 10, aw - 140, 50);
+            if (Root.Banners.Count > 1)
+            {
+                int at = Root.BannerIndex;
+                var prev = MakeButton(page, "PrevBanner", "<", 30, () => { Root.ShowBanner(at - 1); lastPull = null; Rebuild(); }, interactable: at > 0);
+                PlaceTop((RectTransform)prev.transform, 0, 5, 64, 60);
+                var next = MakeButton(page, "NextBanner", ">", 30, () => { Root.ShowBanner(at + 1); lastPull = null; Rebuild(); },
+                    interactable: at < Root.Banners.Count - 1);
+                PlaceTop((RectTransform)next.transform, aw - 64, 5, 64, 60);
+            }
 
             var featured = banner.featured.FirstOrDefault(c => c != null);
             if (featured != null)

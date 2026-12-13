@@ -46,7 +46,7 @@ Tick the frame-rate box once a cool-phone run of the 3-minute stress test stays 
 
 ## 3. Content
 
-- [ ] 9 original characters (3 at each rarity), each with a distinct skill. No names, art, music or stages from other games.
+- [ ] 15 original characters (5 at each rarity), each with its own skill, passive and leader ability. No names, art, music or stages from other games.
 - [ ] At least one full stage with 3 waves and a boss (Training Grounds). More stages are a v1.x goal, not a v1 blocker.
 - [ ] Every art slot listed in `docs/art-spec.md` works with the generated placeholder and with a dropped-in sprite.
 
