@@ -149,5 +149,23 @@ namespace PinballRpg.Tests
             clock.Tick(1f);
             Assert.That(OutcomeRules.Evaluate(false, new PartyHealth(10), clock), Is.EqualTo(CombatOutcome.DefeatTime));
         }
+    
+        [Test]
+        public void ComboAdd_RaisesCountAndBest()
+        {
+            var combo = new ComboTracker();
+            combo.Hit();
+            combo.Add(20);
+            Assert.That(combo.Count, Is.EqualTo(21));
+            Assert.That(combo.Best, Is.EqualTo(21));
+            combo.Add(-5);
+            Assert.That(combo.Count, Is.EqualTo(21));
+        }
+
+        [Test]
+        public void EchoMakesFollowersHitAtFullAttack()
+        {
+            Assert.That(FollowerRules.BallAttack(20f, false, echo: true), Is.EqualTo(20f));
+        }
     }
 }

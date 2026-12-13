@@ -11,7 +11,20 @@ using UnityEngine;
 // Elements are deliberately absent in v1; add an `element` field to the defs later.
 namespace PinballRpg.Data
 {
-    public enum SkillKind { DamageAllEnemies, PowerBoost, HealParty }
+    public enum SkillKind
+    {
+        DamageAllEnemies,
+        PowerBoost,
+        HealParty,
+        /// `amount` damage to the enemy with the most HP left; ignores barriers.
+        StrikeStrongest,
+        /// The party takes no damage for `duration` seconds.
+        Guard,
+        /// Follower balls hit at full attack for `duration` seconds.
+        Echo,
+        /// Adds `amount` to the combo.
+        ComboSurge,
+    }
 
     /// Placeholder portrait silhouettes (until real art fills CharacterDef.portrait).
     public enum PortraitShape { Circle, Diamond, Triangle, Hexagon, Star, Shield }
@@ -21,9 +34,9 @@ namespace PinballRpg.Data
     {
         public string displayName = "Skill";
         public SkillKind kind = SkillKind.DamageAllEnemies;
-        [Tooltip("Damage, heal amount, or unused for PowerBoost.")]
+        [Tooltip("Damage (DamageAllEnemies, StrikeStrongest), heal amount, or combo hits (ComboSurge).")]
         public float amount = 50f;
-        [Tooltip("Seconds, for PowerBoost.")]
+        [Tooltip("Seconds, for PowerBoost, Guard and Echo.")]
         public float duration = 3f;
     }
 

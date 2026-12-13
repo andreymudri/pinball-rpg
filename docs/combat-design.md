@@ -28,6 +28,10 @@ edit-mode tests. Numbers live in data assets (`PhysicsTuning`, `CharacterDef`, `
   - `DamageAllEnemies` ignores barriers.
   - `PowerBoost` grants the top power multiplier for the skill's duration.
   - `HealParty` restores HP. It can't revive a defeated party.
+  - `StrikeStrongest` hits the enemy with the most HP left for `amount`, ignoring barriers.
+  - `Guard` blocks all damage to the party for `duration` seconds.
+  - `Echo` makes the follower balls hit at full attack (not 50%) for `duration` seconds.
+  - `ComboSurge` adds `amount` to the combo at once.
 
 ### Abilities
 

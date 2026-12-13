@@ -92,8 +92,8 @@ namespace PinballRpg.Core
         public static float Delay(int follower) => FirstDelay + DelayStep * follower;
 
         /// Attack used for one ball's hit: the leader hits at full attack, followers at DamageFraction.
-        public static float BallAttack(float heroAttack, bool isLeader) =>
-            isLeader ? heroAttack : heroAttack * DamageFraction;
+        public static float BallAttack(float heroAttack, bool isLeader, bool echo = false) =>
+            isLeader || echo ? heroAttack : heroAttack * DamageFraction;
 
         /// Gauge added to party member `member` when the ball of party member `hitter` lands a hit.
         public static float GaugeFor(int member, int hitter) => member == hitter ? OwnGauge : OtherGauge;

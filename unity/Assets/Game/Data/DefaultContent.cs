@@ -28,6 +28,10 @@ namespace PinballRpg.Data
         static SkillDef Heal(string name, float amount) => new SkillDef { displayName = name, kind = SkillKind.HealParty, amount = amount };
         static SkillDef Blast(string name, float amount) => new SkillDef { displayName = name, kind = SkillKind.DamageAllEnemies, amount = amount };
         static SkillDef Boost(string name, float seconds) => new SkillDef { displayName = name, kind = SkillKind.PowerBoost, duration = seconds };
+        static SkillDef Strike(string name, float amount) => new SkillDef { displayName = name, kind = SkillKind.StrikeStrongest, amount = amount };
+        static SkillDef Guard(string name, float seconds) => new SkillDef { displayName = name, kind = SkillKind.Guard, duration = seconds };
+        static SkillDef Echo(string name, float seconds) => new SkillDef { displayName = name, kind = SkillKind.Echo, duration = seconds };
+        static SkillDef Surge(string name, float hits) => new SkillDef { displayName = name, kind = SkillKind.ComboSurge, amount = hits };
 
         /// The original v1 roster: three 3-star starters, three 4-stars, three 5-stars.
         public static RosterDef Roster()
@@ -36,7 +40,7 @@ namespace PinballRpg.Data
             r.name = "Roster";
             r.characters = new List<CharacterDef>
             {
-                WithLeader(WithAbility(Styled(Character("vanguard", "Vanguard", new Color(0.3f, 0.55f, 0.95f), 400, 8f, 12f, Heal("Rally", 150f), 3),
+                WithLeader(WithAbility(Styled(Character("vanguard", "Vanguard", new Color(0.3f, 0.55f, 0.95f), 400, 8f, 12f, Guard("Shield Wall", 4f), 3),
                     "Shieldbearer", PortraitShape.Shield, "A town guard who volunteered for the arena because nobody else would."),
                     "Bulwark", AbilityKind.DamageReduction, 0.1f),
                     "Hold the Line", AbilityKind.PartyHp, 0.2f),
@@ -44,7 +48,7 @@ namespace PinballRpg.Data
                     "Spark mage", PortraitShape.Star, "Studies how the ball's momentum can be turned into raw light."),
                     "Quick Study", AbilityKind.GaugeBoost, 0.2f),
                     "Spark Chain", AbilityKind.ComboDamage, 0.25f, 10),
-                WithLeader(WithAbility(Styled(Character("ranger", "Ranger", new Color(0.35f, 0.8f, 0.45f), 300, 10f, 30f, Boost("Overdrive", 3f), 3),
+                WithLeader(WithAbility(Styled(Character("ranger", "Ranger", new Color(0.35f, 0.8f, 0.45f), 300, 10f, 30f, Strike("Piercing Arrow", 220f), 3),
                     "Scout", PortraitShape.Triangle, "Reads every rebound before it happens."),
                     "Sure Shot", AbilityKind.PowerDamage, 0.2f),
                     "Called Shot", AbilityKind.PowerDamage, 0.3f),
@@ -53,11 +57,11 @@ namespace PinballRpg.Data
                     "Field medic", PortraitShape.Circle, "Carries a lantern that warms wounds closed."),
                     "Warm Hearth", AbilityKind.DamageReduction, 0.15f),
                     "Lantern Ward", AbilityKind.PartyHp, 0.3f),
-                WithLeader(WithAbility(Styled(Character("kestrel", "Kestrel", new Color(0.4f, 0.75f, 0.9f), 330, 13f, 24f, Boost("Tailwind", 4.5f), 4),
+                WithLeader(WithAbility(Styled(Character("kestrel", "Kestrel", new Color(0.4f, 0.75f, 0.9f), 330, 13f, 24f, Echo("Tailwind", 5f), 4),
                     "Skyrunner", PortraitShape.Diamond, "Rides the updraft off every flipper."),
                     "Head Start", AbilityKind.StartCharged, 0.4f),
                     "Formation Flight", AbilityKind.PartyAttack, 0.15f),
-                WithLeader(WithAbility(Styled(Character("quillon", "Quillon", new Color(0.85f, 0.85f, 0.5f), 300, 16f, 22f, Blast("Ink Barrage", 150f), 4),
+                WithLeader(WithAbility(Styled(Character("quillon", "Quillon", new Color(0.85f, 0.85f, 0.5f), 300, 16f, 22f, Surge("Marginalia", 20f), 4),
                     "Archivist", PortraitShape.Hexagon, "Writes down every enemy's weakness, then throws the pages."),
                     "Footnotes", AbilityKind.ComboDamage, 0.2f, 20),
                     "Annotated Weakness", AbilityKind.BossDamage, 0.3f),
