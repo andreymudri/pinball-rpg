@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using PinballRpg.Core;
 
@@ -71,19 +73,21 @@ namespace PinballRpg.Tests
         public void HitReplay_EachFollowerReplaysEachLeaderHitOnce()
         {
             var replay = new HitReplay(2);
-            replay.Add(1.00f, 7);
+            replay.Add(1.00f, 7, 10f, 20f);
             replay.Add(1.05f, 9);
-            var due = new System.Collections.Generic.List<int>();
+            var due = new List<HitReplay.Hit>();
             replay.Due(0, 1.02f, due);
-            Assert.That(due, Is.EqualTo(new[] { 7 }));
+            Assert.That(due.Select(h => h.Target), Is.EqualTo(new[] { 7 }));
+            Assert.That(due[0].X, Is.EqualTo(10f));
+            Assert.That(due[0].Y, Is.EqualTo(20f));
             due.Clear();
             replay.Due(0, 1.20f, due);
-            Assert.That(due, Is.EqualTo(new[] { 9 }));
+            Assert.That(due.Select(h => h.Target), Is.EqualTo(new[] { 9 }));
             due.Clear();
             replay.Due(0, 1.30f, due);
             Assert.That(due, Is.Empty);
             replay.Due(1, 1.30f, due);
-            Assert.That(due, Is.EqualTo(new[] { 7, 9 }));
+            Assert.That(due.Select(h => h.Target), Is.EqualTo(new[] { 7, 9 }));
         }
 
         [Test]
@@ -95,7 +99,7 @@ namespace PinballRpg.Tests
             replay.Prune(1.5f);
             Assert.That(replay.Pending, Is.EqualTo(1));
             replay.Clear();
-            var due = new System.Collections.Generic.List<int>();
+            var due = new List<HitReplay.Hit>();
             replay.Due(0, 5f, due);
             Assert.That(due, Is.Empty);
         }
