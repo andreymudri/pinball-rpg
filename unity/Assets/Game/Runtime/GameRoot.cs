@@ -68,6 +68,8 @@ namespace PinballRpg.Runtime
             Profile = ProfileStore.LoadOrCreate(() =>
                 ProfileRules.NewProfile(setup.party.Where(c => c != null).Select(c => (c.id, c.stars))));
 
+            RefreshDaily();
+
             Stages = setup.stages != null ? setup.stages.Where(st => st != null && st.waves.Count > 0).ToList() : new List<StageDef>();
             if (Stages.Count == 0) Stages.Add(setup.stage);
             SelectedStage = StageRules.FurthestUnlocked(StageIds(), Profile.clearedStages);
@@ -102,6 +104,20 @@ namespace PinballRpg.Runtime
                 Debug.Log($"[summon] {count}x -> {string.Join(", ", result.Select(r => $"{r.UnitId}({r.Stars}*,{r.Kind})"))} glimmer={Profile.glimmer}");
             }
             return result;
+        }
+
+        /// Starts today's missions if the local date changed since they were made.
+        public void RefreshDaily()
+        {
+            if (DailyRules.Refresh(Profile, DailyRules.DayKey(System.DateTime.Now))) ProfileStore.Save(Profile);
+        }
+
+        /// Pays a finished daily mission (index), or the all-three bonus (index -1). Returns the glimmer paid.
+        public int ClaimDaily(int index)
+        {
+            int paid = index < 0 ? DailyRules.ClaimBonus(Profile) : DailyRules.Claim(Profile, index);
+            if (paid > 0) ProfileStore.Save(Profile);
+            return paid;
         }
 
         public List<string> StageIds() => Stages.Select(st => st.id).ToList();
@@ -196,6 +212,9 @@ namespace PinballRpg.Runtime
                 if (gained > 0) levelUps.Add($"{m.Def.displayName} Lv {unit.level}");
             }
             if (firstClear) Profile.clearedStages.Add(stageId);
+            DailyRules.Refresh(Profile, DailyRules.DayKey(System.DateTime.Now));
+            DailyRules.Record(Profile, new FightTally(outcome == CombatOutcome.Victory, director.Kills,
+                director.SkillsUsed, director.Combo.Best));
             ProfileStore.Save(Profile);
             advanceOnHome |= firstClear;
             hud.ResultExtra = $"+{reward} glimmer{(firstClear ? " (first clear!)" : "")}   +{xp} XP" +

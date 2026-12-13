@@ -92,7 +92,7 @@ namespace PinballRpg.Runtime
         public float DamageFlash { get; private set; }
 
         // Dev stats
-        public int Hits, Drains, Tunnels, Kills, Interrupts;
+        public int Hits, Drains, Tunnels, Kills, Interrupts, SkillsUsed;
         public float MaxSpeedPx;
         public bool StressMode;
         /// Optional effects; gameplay works without it.
@@ -511,6 +511,7 @@ namespace PinballRpg.Runtime
             if (Outcome != CombatOutcome.Ongoing || index < 0 || index >= Party.Count) return false;
             var m = Party[index];
             if (!m.Gauge.TryConsume()) return false;
+            SkillsUsed++;
             var skill = m.Def.skill;
             if (Fx != null) Fx.Skill(m.Def.displayName, skill.displayName, m.Def.color);
             switch (skill.kind)
