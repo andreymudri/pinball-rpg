@@ -114,5 +114,12 @@ namespace PinballRpg.Tests
             Assert.That(x, Is.EqualTo(6f).Within(1e-4));
             Assert.That(y, Is.EqualTo(8f).Within(1e-4));
         }
+    
+        [Test]
+        public void TrailTime_CapsTheStreakLength()
+        {
+            Assert.That(FollowerRules.TrailTime(500f), Is.EqualTo(FollowerRules.TrailSeconds));
+            Assert.That(FollowerRules.TrailTime(4000f) * 4000f, Is.EqualTo(FollowerRules.TrailMaxPx).Within(1e-3));
+        }
     }
 }

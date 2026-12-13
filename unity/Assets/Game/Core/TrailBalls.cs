@@ -89,6 +89,13 @@ namespace PinballRpg.Core
         /// Extra reach (px) so a follower passing the leader's contact point still registers.
         public const float HitSlackPx = 4f;
 
+        /// Follower streak: lasts TrailSeconds, but never longer than TrailMaxPx at the current speed.
+        public const float TrailSeconds = 0.12f;
+        public const float TrailMaxPx = 150f;
+
+        public static float TrailTime(float speedPx) =>
+            speedPx <= TrailMaxPx / TrailSeconds ? TrailSeconds : TrailMaxPx / speedPx;
+
         public static float Delay(int follower) => FirstDelay + DelayStep * follower;
 
         /// Attack used for one ball's hit: the leader hits at full attack, followers at DamageFraction.

@@ -371,7 +371,7 @@ namespace PinballRpg.Runtime
             var tr = follower.AddComponent<TrailRenderer>();
             var shader = Shader.Find("Sprites/Default");
             if (shader != null) tr.sharedMaterial = new Material(shader);
-            tr.time = 0.12f;
+            tr.time = FollowerRules.TrailSeconds;
             tr.minVertexDistance = 0.05f;
             tr.widthMultiplier = t.ballRadius * 2 * FollowerRules.VisualScale * PxSpace.Scale * 0.8f;
             tr.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
@@ -387,6 +387,9 @@ namespace PinballRpg.Runtime
         {
             if (followers.Count == 0) return;
             float now = Time.time;
+            // Followers move at about the main ball's speed: keep each streak under TrailMaxPx.
+            float trailTime = FollowerRules.TrailTime(Ball.VelocityPx.magnitude);
+            foreach (var tr in followerTrails) tr.time = trailTime;
             replay.Prune(now - FollowerRules.Delay(FollowerRules.MaxFollowers - 1) - 0.5f);
             for (int i = 0; i < followers.Count; i++)
             {
