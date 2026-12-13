@@ -98,6 +98,18 @@ namespace PinballRpg.Core
         /// Gauge added to party member `member` when the ball of party member `hitter` lands a hit.
         public static float GaugeFor(int member, int hitter) => member == hitter ? OwnGauge : OtherGauge;
 
+        /// Where the ball's center is when it just touches the enemy: on the line from the enemy center
+        /// toward the ball, at the sum of the radii. Box2D reports a contact slightly before touching
+        /// (speculative contacts), so the ball's position in the callback can still be short of this.
+        public static void TouchPoint(float bx, float by, float ex, float ey, float sumRadiiPx, out float x, out float y)
+        {
+            float dx = bx - ex, dy = by - ey;
+            float len = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (len < 1e-4f) { dx = 0f; dy = -1f; len = 1f; }
+            x = ex + dx / len * sumRadiiPx;
+            y = ey + dy / len * sumRadiiPx;
+        }
+
         /// Follower hit test. `reachPx` is the leader's radius: a follower must reach where the leader did.
         public static bool Touches(float bx, float by, float reachPx, float ex, float ey, float enemyRadiusPx)
         {

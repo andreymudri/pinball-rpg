@@ -103,5 +103,16 @@ namespace PinballRpg.Tests
             replay.Due(0, 5f, due);
             Assert.That(due, Is.Empty);
         }
+    
+        [Test]
+        public void TouchPoint_SitsAtTheSumOfTheRadii()
+        {
+            FollowerRules.TouchPoint(100f, 0f, 0f, 0f, 58f, out var x, out var y);
+            Assert.That(x, Is.EqualTo(58f).Within(1e-4));
+            Assert.That(y, Is.EqualTo(0f).Within(1e-4));
+            FollowerRules.TouchPoint(3f, 4f, 0f, 0f, 10f, out x, out y);
+            Assert.That(x, Is.EqualTo(6f).Within(1e-4));
+            Assert.That(y, Is.EqualTo(8f).Within(1e-4));
+        }
     }
 }

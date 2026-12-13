@@ -338,11 +338,14 @@ namespace PinballRpg.Runtime
             if (!enemyByCollider.TryGetValue(other, out var e) || !e.Alive) return;
             HitEnemy(e, 0);
             // Queue the hit for each follower to replay (the rebound point reaches the trail via Step).
-            // The physics position here is the contact point: followers are drawn there when they replay it.
+            // Followers are drawn at the exact touch point when they replay this hit (the ball's position
+            // here can be a step short of touching, because Box2D reports contacts speculatively).
             if (followers.Count > 0 && enemyIds.TryGetValue(e, out int id))
             {
                 Vector2 at = Ball.PositionPx;
-                replay.Add(Time.time, id, at.x, at.y);
+                FollowerRules.TouchPoint(at.x, at.y, e.PositionPx.x, e.PositionPx.y, e.Def.radiusPx + t.ballRadius,
+                    out float tx, out float ty);
+                replay.Add(Time.time, id, tx, ty);
             }
             Ball.Kick(Ball.PositionPx - e.PositionPx, t.bumperKick);
         }
