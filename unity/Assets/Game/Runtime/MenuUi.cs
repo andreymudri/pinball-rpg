@@ -438,6 +438,10 @@ namespace PinballRpg.Runtime
             {
                 case SkillKind.DamageAllEnemies: return $"{s.amount:0} damage to every enemy, ignores shields";
                 case SkillKind.HealParty: return $"heals the party for {s.amount:0}";
+                case SkillKind.StrikeStrongest: return $"{s.amount:0} damage to the toughest enemy, ignores shields";
+                case SkillKind.Guard: return $"the party takes no damage for {s.duration:0.#}s";
+                case SkillKind.Echo: return $"follower balls hit at full attack for {s.duration:0.#}s";
+                case SkillKind.ComboSurge: return $"+{s.amount:0} combo";
                 default: return $"top power multiplier for {s.duration:0.#}s";
             }
         }

@@ -81,6 +81,9 @@ namespace PinballRpg.Runtime
         public int WaveIndex { get; private set; }
         public int WaveCount => Setup.stage.waves.Count;
         public float PowerTimer { get; private set; }
+        /// Seconds left of a Guard skill (no damage taken) and of an Echo skill (followers hit at full attack).
+        public float GuardTimer { get; private set; }
+        public float EchoTimer { get; private set; }
         public float PowerMultiplier { get; private set; } = 1f;
         public int LastPowerLevel { get; private set; }
         /// 1 right after the party takes damage, fading to 0 (for the HUD).
@@ -223,6 +226,11 @@ namespace PinballRpg.Runtime
             switch (action.Kind)
             {
                 case EnemyActionKind.Attack:
+                    if (GuardTimer > 0f)
+                    {
+                        if (Fx != null) Fx.Blocked(source.PositionPx);
+                        break;
+                    }
                     int taken = Mathf.RoundToInt(action.Amount * damageTakenMult);
                     Health.Damage(taken);
                     DamageFlash = 1f;
@@ -261,6 +269,8 @@ namespace PinballRpg.Runtime
             float dt = Time.fixedDeltaTime;
             PowerTimer = Mathf.Max(0f, PowerTimer - dt);
             if (PowerTimer <= 0f) PowerMultiplier = 1f;
+            GuardTimer = Mathf.Max(0f, GuardTimer - dt);
+            EchoTimer = Mathf.Max(0f, EchoTimer - dt);
 
             Vector2 p = Ball.PositionPx;
             // The trail records physics states, not rendered frames: a rebound's contact point is a
@@ -419,7 +429,7 @@ namespace PinballRpg.Runtime
                 if (e.BarrierUp) e.BreakBarrier();
             }
             float abilityMult = AbilityRules.DamageMultiplier(partyAbilities, Combo.Count, Powered, e.Def.isBoss);
-            float attack = FollowerRules.BallAttack(hero.Attack, hero.IsLeader);
+            float attack = FollowerRules.BallAttack(hero.Attack, hero.IsLeader, EchoTimer > 0f);
             int dmg = CombatMath.HitDamage(attack * abilityMult, Combo.Count, PowerMultiplier);
             int dealt = EnemyRules.DamageThroughBarrier(dmg, e.BarrierUp, Powered);
             if (Fx != null)
@@ -490,6 +500,26 @@ namespace PinballRpg.Runtime
                     break;
                 case SkillKind.HealParty:
                     Health.Heal(Mathf.RoundToInt(skill.amount));
+                    break;
+                case SkillKind.StrikeStrongest:
+                {
+                    EnemyUnit target = null;
+                    foreach (var e in Enemies)
+                        if (e.Alive && (target == null || e.Hp > target.Hp)) target = e;
+                    if (target == null) break;
+                    int amount = Mathf.RoundToInt(skill.amount * AbilityRules.DamageMultiplier(partyAbilities, Combo.Count, false, target.Def.isBoss));
+                    if (Fx != null) Fx.Hit(target.PositionPx, m.Def.color, amount, true);
+                    DamageEnemy(target, amount);
+                    break;
+                }
+                case SkillKind.Guard:
+                    GuardTimer = Mathf.Max(GuardTimer, skill.duration);
+                    break;
+                case SkillKind.Echo:
+                    EchoTimer = Mathf.Max(EchoTimer, skill.duration);
+                    break;
+                case SkillKind.ComboSurge:
+                    Combo.Add(Mathf.RoundToInt(skill.amount));
                     break;
             }
             return true;

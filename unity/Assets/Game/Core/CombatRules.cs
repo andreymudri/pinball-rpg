@@ -40,6 +40,14 @@ namespace PinballRpg.Core
         }
 
         public void Break() => Count = 0;
+
+        /// Adds `hits` to the combo at once (combo-surge skills).
+        public void Add(int hits)
+        {
+            if (hits <= 0) return;
+            Count += hits;
+            if (Count > Best) Best = Count;
+        }
     }
 
     public sealed class SkillGauge
