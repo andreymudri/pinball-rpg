@@ -111,3 +111,28 @@ Retry replays the same stage.
    Enrages below 50% at 1.7x.
 
 Not in v1: elements and damage types. These were decided against for v1; the data is ready for an `element` field later.
+
+### 4. Glasswind Reach (3:50)
+
+1. Four Shardlings (fast: 28 every ~3 s).
+2. A Prism Warden (barrier 4 s, then attack 55) and two Shardlings.
+3. Two Prism Wardens and a Lanternmoth.
+4. **Gale Matriarch** boss with 3600 HP: barrier 5 s, summon 3 Shardlings, attack 110. Enrages below 45% at 1.6x.
+
+### 5. Hollowdeep Mines (4:00)
+
+1. Two Gravel Mites (32 every ~3 s) and a Basalt Golem.
+2. A Lode Sentinel (barrier 6 s, then attack 85) and two Gravel Mites.
+3. Two Lode Sentinels and an Emberling.
+4. **Deep Engine** boss with 4300 HP: barrier 7 s, attack 130, summon 2 Gravel Mites, heavy attack 190.
+   Enrages below 40% at 1.8x. Power flips matter here: most of the field is shielded at once.
+
+### 6. Starless Vault (4:20)
+
+1. Two Void Wisps (36 every ~3 s), a Shardling and a Gravel Mite.
+2. An Eclipse Knight (attack 70, then barrier 4 s) and two Void Wisps.
+3. An Eclipse Knight, a Prism Warden and a Lode Sentinel.
+4. **The Hollow Crown** boss with 5200 HP: summon 3 Void Wisps, attack 140, barrier 6 s, heavy attack 220.
+   Enrages below 50% at 1.8x.
+
+Stages 4 to 6 are a first pass on numbers; balancing comes later.
