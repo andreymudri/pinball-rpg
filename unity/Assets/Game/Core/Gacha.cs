@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 // Gacha rules: pure, deterministic given an IRandom, and unit-tested.
 // In-game currency only; there is no real-money purchase anywhere in this project.
@@ -135,7 +136,14 @@ namespace PinballRpg.Core
         /// Picks a unit id: featured ones when the pull was featured (and any exist), otherwise the pool.
         public static string PickUnit(PullResult result, IReadOnlyList<string> pool, IReadOnlyList<string> featured, IRandom rng)
         {
-            var from = result.Featured && featured != null && featured.Count > 0 ? featured : pool;
+            bool hasFeatured = featured != null && featured.Count > 0;
+            var from = result.Featured && hasFeatured ? featured : pool;
+            if (!result.Featured && hasFeatured && pool != null)
+            {
+                // A lost 50/50 must not land on a featured unit, or the featured share goes above 50%.
+                var rest = pool.Where(id => !featured.Contains(id)).ToList();
+                if (rest.Count > 0) from = rest;
+            }
             if (from == null || from.Count == 0) throw new InvalidOperationException($"No units for {result.Star} stars.");
             return from[rng.Next(from.Count)];
         }

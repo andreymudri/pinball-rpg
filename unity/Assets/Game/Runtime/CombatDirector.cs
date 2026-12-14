@@ -30,6 +30,7 @@ namespace PinballRpg.Runtime
         public readonly List<FlipperController> Flippers = new List<FlipperController>();
         public readonly List<PartyMember> Party = new List<PartyMember>();
         public readonly List<EnemyUnit> Enemies = new List<EnemyUnit>();
+        readonly List<EnemyUnit> tickBuffer = new List<EnemyUnit>();
         public readonly ComboTracker Combo = new ComboTracker();
         public PartyHealth Health { get; private set; }
         public CombatClock Clock { get; private set; }
@@ -136,6 +137,7 @@ namespace PinballRpg.Runtime
             PowerInput = gameObject.AddComponent<PowerFlipInput>();
             PowerInput.Thresholds = t.powerLevelThresholds;
             PowerInput.Released += OnPowerFlip;
+            PowerInput.Tapped += OnTap;
 
             // Slot 1 is the leader: the main ball. The other two heroes are the follower balls.
             var members = setup.party.Where(c => c != null).ToList();
@@ -320,9 +322,13 @@ namespace PinballRpg.Runtime
             if (Outcome != CombatOutcome.Ongoing) return;
 
             float dt = Time.deltaTime;
-            Clock.Tick(dt);
+            // Once the last wave is down the clock stops, so the clear wins even if time runs out
+            // during the next-wave delay.
+            if (!OutcomeRules.StageCleared(WaveIndex, WaveCount, nextWaveTimer >= 0f)) Clock.Tick(dt);
             UpdateFollowers();
-            foreach (var e in Enemies.ToList())
+            tickBuffer.Clear();
+            tickBuffer.AddRange(Enemies);
+            foreach (var e in tickBuffer)
                 if (e.Alive && e.Tick(dt, out var action)) Perform(e, action);
 
             if (nextWaveTimer >= 0f)
@@ -492,6 +498,14 @@ namespace PinballRpg.Runtime
                 f.Flip();
                 inReach |= f.InReach(bp);
             }
+
+            // The level 3 shockwave hits every enemy wherever the ball is.
+            if (level >= t.powerLevelThresholds.Length)
+            {
+                if (Fx != null) Fx.Shockwave();
+                foreach (var e in Enemies.ToList())
+                    if (e.Alive) DamageEnemy(e, EnemyRules.DamageThroughBarrier(Mathf.RoundToInt(t.shockwaveDamage), e.BarrierUp, true));
+            }
             if (!inReach) return;
 
             int i = Mathf.Clamp(level, 1, t.powerLevelSpeeds.Length) - 1;
@@ -499,13 +513,13 @@ namespace PinballRpg.Runtime
             PowerMultiplier = Mathf.Max(PowerMultiplier, t.powerLevelMultipliers[Mathf.Min(i, t.powerLevelMultipliers.Length - 1)]);
             PowerTimer = Mathf.Max(PowerTimer, t.powerDuration);
             LastPowerLevel = level;
+        }
 
-            if (level >= t.powerLevelThresholds.Length)
-            {
-                if (Fx != null) Fx.Shockwave();
-                foreach (var e in Enemies.ToList())
-                    if (e.Alive) DamageEnemy(e, EnemyRules.DamageThroughBarrier(Mathf.RoundToInt(t.shockwaveDamage), e.BarrierUp, true));
-            }
+        void OnTap(int side)
+        {
+            if (Outcome != CombatOutcome.Ongoing) return;
+            foreach (var f in Flippers)
+                if (f.Side == side) f.Flip();
         }
 
         public bool TryUseSkill(int index)

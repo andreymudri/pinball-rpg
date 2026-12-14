@@ -121,6 +121,22 @@ namespace PinballRpg.Tests
     public class OutcomeRulesTests
     {
         [Test]
+        public void StageCleared_WhenLastWaveIsDown_BeforeTheNextWaveDelayEnds() =>
+            Assert.That(OutcomeRules.StageCleared(waveIndex: 2, waveCount: 3, waveDown: true), Is.True);
+
+        [Test]
+        public void StageNotCleared_WhenAnEarlierWaveIsDown() =>
+            Assert.That(OutcomeRules.StageCleared(waveIndex: 1, waveCount: 3, waveDown: true), Is.False);
+
+        [Test]
+        public void StageNotCleared_WhileLastWaveFights() =>
+            Assert.That(OutcomeRules.StageCleared(waveIndex: 2, waveCount: 3, waveDown: false), Is.False);
+
+        [Test]
+        public void StageCleared_PastTheLastWave() =>
+            Assert.That(OutcomeRules.StageCleared(waveIndex: 3, waveCount: 3, waveDown: false), Is.True);
+
+        [Test]
         public void Ongoing_ByDefault() =>
             Assert.That(OutcomeRules.Evaluate(false, new PartyHealth(10), new CombatClock(10f)), Is.EqualTo(CombatOutcome.Ongoing));
 

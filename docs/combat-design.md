@@ -7,7 +7,8 @@ edit-mode tests. Numbers live in data assets (`PhysicsTuning`, `CharacterDef`, `
 
 - **Win:** clear every wave of the stage.
 - **Lose:** party HP reaches 0, **or** the stage timer (default 3:00) runs out.
-- Clearing the last wave on the same frame the timer ends counts as a win. Running out of HP beats running out of time.
+- Clearing the last wave on the same frame the timer ends counts as a win. The timer stops as soon as the last
+  wave is down. Running out of HP beats running out of time.
 - **Pause:** the II button, or the app going to the background (home button, screen off, a call), pauses the fight: the timer, physics and enemies stop until Resume. A charge in progress is dropped. Give up returns Home with no reward.
 
 ## Party
@@ -60,8 +61,11 @@ Each hero differs in skill, passive ability and leader ability.
 
 ## Power flip
 
+- The flippers fire on their own when the ball is near. A quick tap (released before level 1) flips the flipper on
+  that half of the screen early.
 - Hold anywhere on the field to charge. Releasing at level 1 to 3 flips both flippers. If the ball is within reach,
   it launches at that level's speed and hits deal that level's multiplier for `powerDuration` seconds.
+  The level 3 shockwave fires on release wherever the ball is.
 
 | Level | Hold | Launch speed | Damage multiplier | Extra |
 |---|---|---|---|---|

@@ -5,12 +5,14 @@ using UnityEngine;
 namespace PinballRpg.Runtime
 {
     /// Hold anywhere on the field to charge through the power levels; release to
-    /// power flip at the level reached (nothing happens below level 1).
+    /// power flip at the level reached. A release below level 1 is a tap: it flips that side's flipper.
     /// Uses legacy input: touches also arrive as mouse events (Input.simulateMouseWithTouches).
     public class PowerFlipInput : MonoBehaviour
     {
         /// Fired on release with the level reached (1..N).
         public event Action<int> Released;
+        /// Fired on a release below level 1 with the tapped side (-1 left, +1 right).
+        public event Action<int> Tapped;
         public float[] Thresholds = { 0.35f, 0.7f, 1.1f };
         /// Screen position (pixels, y up) -> true if it is over a HUD control.
         public Func<Vector2, bool> IsBlocked;
@@ -43,6 +45,7 @@ namespace PinballRpg.Runtime
                 Charging = false;
                 ChargeSeconds = 0f;
                 if (level > 0) Released?.Invoke(level);
+                else Tapped?.Invoke(PowerFlipRules.TapSide(Input.mousePosition.x, Screen.width));
             }
         }
     }
