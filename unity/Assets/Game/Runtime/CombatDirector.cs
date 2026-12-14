@@ -396,13 +396,11 @@ namespace PinballRpg.Runtime
                     sr.enabled = false;
                     continue;
                 }
-                // Keep the streak under TrailMaxPx using this follower's own speed along the trail: it
-                // replays the past, so it can be much faster than the main ball is right now.
-                const float SpeedWindow = 0.02f;
-                float speed = trail.TrySample(now - FollowerRules.Delay(i) - SpeedWindow, out float px, out float py)
-                    ? Mathf.Sqrt((x - px) * (x - px) + (y - py) * (y - py)) / SpeedWindow
-                    : Ball.VelocityPx.magnitude;
-                followerTrails[i].time = FollowerRules.TrailTime(speed);
+                // Keep the streak under TrailMaxPx: walk back along this follower's own path until
+                // TrailMaxPx is covered, and use that time, minus a frame of margin, because the
+                // TrailRenderer keeps vertices up to a frame older than its time.
+                float back = trail.SecondsBackFor(now - FollowerRules.Delay(i), FollowerRules.TrailMaxPx, FollowerRules.TrailSeconds);
+                followerTrails[i].time = Mathf.Max(0.01f, back - Time.deltaTime);
                 int hitter = i + 1;   // party index of this follower's hero
                 dueHits.Clear();
                 replay.Due(i, now - FollowerRules.Delay(i), dueHits);

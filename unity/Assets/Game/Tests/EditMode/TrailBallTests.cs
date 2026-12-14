@@ -121,5 +121,22 @@ namespace PinballRpg.Tests
             Assert.That(FollowerRules.TrailTime(500f), Is.EqualTo(FollowerRules.TrailSeconds));
             Assert.That(FollowerRules.TrailTime(4000f) * 4000f, Is.EqualTo(FollowerRules.TrailMaxPx).Within(1e-3));
         }
+    
+        [Test]
+        public void SecondsBackFor_MeasuresDistanceAlongThePath()
+        {
+            var trail = new Trail(16);
+            // 1000 px/s to the right for 0.1 s, then straight back left (a rebound at x = 100).
+            trail.Record(0.0f, 0f, 0f);
+            trail.Record(0.1f, 100f, 0f);
+            trail.Record(0.2f, 0f, 0f);
+            // From t = 0.2, 150 px of path reaches back to x = 50 on the first leg: 0.15 s,
+            // although the straight-line chord there is only 50 px.
+            Assert.That(trail.SecondsBackFor(0.2f, 150f, 1f), Is.EqualTo(0.15f).Within(1e-4));
+            Assert.That(trail.SecondsBackFor(0.2f, 50f, 1f), Is.EqualTo(0.05f).Within(1e-4));
+            Assert.That(trail.SecondsBackFor(0.2f, 150f, 0.12f), Is.EqualTo(0.12f).Within(1e-4));
+            // The path runs out: only 0.2 s of it exists.
+            Assert.That(trail.SecondsBackFor(0.2f, 1000f, 1f), Is.EqualTo(0.2f).Within(1e-4));
+        }
     }
 }
