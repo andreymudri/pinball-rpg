@@ -67,6 +67,33 @@ namespace PinballRpg.Core
             return false;
         }
 
+        /// Walks back along the path from its point at `time` until `distance` (px) of path is covered, and
+        /// returns how many seconds back that is, at most `maxSeconds`. A streak lasting that long is
+        /// `distance` long along the path, whatever the speed, curves or rebounds in it.
+        public float SecondsBackFor(float time, float distance, float maxSeconds)
+        {
+            if (count == 0 || distance <= 0f || !TrySample(time, out float cx, out float cy)) return 0f;
+            float covered = 0f, t = time;
+            for (int k = count - 1; k >= 0; k--)
+            {
+                int i = Index(k);
+                if (times[i] >= t) continue;
+                float dx = xs[i] - cx, dy = ys[i] - cy;
+                float seg = (float)Math.Sqrt(dx * dx + dy * dy);
+                if (covered + seg >= distance)
+                {
+                    float f = seg > 0f ? (distance - covered) / seg : 0f;
+                    return Math.Min(maxSeconds, time - (t - (t - times[i]) * f));
+                }
+                covered += seg;
+                t = times[i];
+                cx = xs[i];
+                cy = ys[i];
+                if (time - t >= maxSeconds) return maxSeconds;
+            }
+            return Math.Min(maxSeconds, time - t);
+        }
+
         int Index(int k) => (start + k) % times.Length;
     }
 
