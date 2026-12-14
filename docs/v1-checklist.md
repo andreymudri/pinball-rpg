@@ -5,29 +5,30 @@ Tick a box only after checking it on a device build, not only in the editor.
 
 Reference device: Samsung Galaxy A31 (Android). Secondary: the Android emulator.
 
-Status (2026-12-12): a box is ticked only if it was checked on the A31 or in the editor, or is a document in the repo.
-Done in code but not yet run: release AAB signing (PR 16), save recovery and corrupt backup (PR 11), uGUI menus (PR 18).
+Status (audit 2026-12-14, through PR 38): a box is ticked only when Andrey checked it in the editor (play mode or
+batchmode tests) or on the A31, or when it is a document in the repo. Each tick names where it was checked.
+Editor ticks still need one pass on the A31 before release (see "Still open" at the end).
 Performance: 60 FPS with ball and FX stress on in a fresh session (uGUI HUD, PR 14). A second back-to-back
-session dropped to about 10 FPS, most likely heat. Re-check with the `[perf2]` temperature logs.
+session dropped to about 10 FPS, most likely heat. Not re-measured since the follower balls and trails (PRs 26–38).
 Tick the frame-rate box once a cool-phone run of the 3-minute stress test stays above 50 FPS.
 
 ## 1. Combat mechanics
 
-- [ ] Auto-flip: flippers fire on their own when the ball is near; no input is needed to keep the ball alive.
+- [x] Auto-flip: flippers fire on their own when the ball is near; no input is needed to keep the ball alive. (editor, after the timing fix in PR 22)
 - [ ] Manual assist: tapping a side flips that flipper early.
 - [ ] Power flip: hold and release; three charge levels with speed and damage multipliers from `PhysicsTuning`.
 - [ ] Level 3 power flip shockwave damages every enemy on the field.
 - [x] Ball speed cap holds at every power level; no tunneling (`TUNNEL` never appears in logcat over a 10-minute session).
 - [ ] Combo counter rises on each hit, resets on drain, and raises damage per `CombatMath.ComboStep`.
-- [ ] Skill gauges charge from hits and combo; a full gauge fires the character's skill with its cut-in.
-- [ ] 3-character party: all three contribute stats and skills; shared HP pool.
-- [ ] Slot 1 is the leader: the main ball takes the leader's color and the leader ability applies.
-- [ ] Two follower balls replay the main ball's trail, hit for 50% of their own hero's attack and fill their own gauge first.
-- [ ] Passive abilities: every hero's ability applies in fights (checked 2026-12-12 for Kestrel and Vanguard + Sorrel).
+- [x] Skill gauges charge from hits and combo; a full gauge fires the character's skill with its cut-in. (editor; own-gauge rule checked after PR 26)
+- [x] 3-character party: all three contribute stats and skills; shared HP pool. (editor, PR 26)
+- [x] Slot 1 is the leader: the main ball takes the leader's color and the leader ability applies. (editor: Vanguard leader gives exactly +20% HP)
+- [x] Two follower balls replay the main ball's trail, hit for 50% of their own hero's attack and fill their own gauge first. (editor: 15/15 shots from 1000 to 3200 px/s, PRs 27–30; streak ≤ 150 px, PR 38)
+- [ ] Passive and leader abilities: every hero's applies in fights (checked so far: Kestrel, Vanguard + Sorrel, Vanguard as leader).
 - [ ] Enemies: attack, barrier and summon actions with a visible windup telegraph.
 - [ ] Power hits break barriers and interrupt windups.
-- [ ] Boss enrages below its HP threshold.
-- [ ] Waves advance when a wave is cleared; the stage is won after the last wave.
+- [x] Boss enrages below its HP threshold. (editor, all 6 bosses)
+- [x] Waves advance when a wave is cleared; the stage is won after the last wave. (editor, stages 1–6)
 - [ ] Lose on party HP 0 **or** the time limit; a clear on the same frame as time-out counts as a win.
 - [ ] Drain: the ball respawns and the combo resets (best combo is kept for results).
 - [x] Result screen shows win or loss, reward, and Retry / Home.
@@ -40,15 +41,15 @@ Tick the frame-rate box once a cool-phone run of the 3-minute stress test stays 
 - [ ] Rates 85 / 12 / 3 % for 3 / 4 / 5 stars; hard pity at 80; a 10-pull always has a 4-star or better; 50 % featured.
 - [ ] Pity persists across app restarts and is shown on the summon screen.
 - [ ] Duplicates raise limit break up to 4 (+8 % stats each); copies past that convert to glimmer.
-- [ ] Collection shows owned and locked characters, stars and limit break.
-- [ ] Party editor: pick any 3 owned characters; the party is used in the next fight.
-- [ ] Daily missions: 3 a day (reset at local midnight), 100 glimmer each and a 200 bonus for all three; progress comes from fights.
+- [x] Collection shows owned and locked characters, stars and limit break. (editor, 15 heroes)
+- [x] Party editor: pick any 3 owned characters; the party is used in the next fight. (editor PlayMode test)
+- [x] Daily missions: 3 a day (reset at local midnight), 100 glimmer each and a 200 bonus for all three; progress comes from fights. (editor, PR 35; the midnight reset itself not yet seen)
 - [x] Gacha uses in-game currency only. No store, no ads, no purchase SDK in the shipped build.
 
 ## 3. Content
 
-- [ ] 15 original characters (5 at each rarity), each with its own skill, passive and leader ability. No names, art, music or stages from other games.
-- [ ] At least one full stage with 3 waves and a boss (Training Grounds). More stages are a v1.x goal, not a v1 blocker.
+- [x] 15 original characters (5 at each rarity), each with its own skill, passive and leader ability. No names, art, music or stages from other games. (editor, PR 34)
+- [x] At least one full stage with 3 waves and a boss (Training Grounds). More stages are a v1.x goal, not a v1 blocker. (editor: 6 stages, PR 36)
 - [ ] Every art slot listed in `docs/art-spec.md` works with the generated placeholder and with a dropped-in sprite.
 
 ## 4. Save and load
@@ -56,7 +57,7 @@ Tick the frame-rate box once a cool-phone run of the 3-minute stress test stays 
 - [ ] Profile saves after every pull, party change and fight result.
 - [ ] Killing the app mid-fight loses only that fight; the profile is intact on relaunch.
 - [ ] A corrupt save file is backed up and replaced with a new profile, not a crash.
-- [x] Profile `version` field is checked on load, ready for migrations. (v1 to v2 migration checked 2026-12-12.)
+- [x] Profile `version` field is checked on load, ready for migrations. (v1 to v2 checked 2026-12-12; a real v2 save loaded as v3 on 2026-12-14.)
 
 ## 5. Stability and performance
 
@@ -70,10 +71,10 @@ Tick the frame-rate box once a cool-phone run of the 3-minute stress test stays 
 
 ## 6. Build and release
 
-- [x] Every `Runtime/` and `Editor/` script compiles in Unity 6.7 with no warnings that matter. (Through PR 25; re-check each batch.)
-- [x] Core tests and EditMode tests pass in CI. (84/84 EditMode in the editor through PR 25.)
-- [ ] `scripts/build-android` produces a release APK/AAB (arm64, IL2CPP) in one command.
-- [ ] Release build is signed with an upload keystore kept outside the repo.
+- [x] Every `Runtime/` and `Editor/` script compiles in Unity 6.7 with no warnings that matter. (Through PR 38; re-check each batch.)
+- [x] Core tests and EditMode tests pass in CI. (103/103 EditMode in the editor through PR 38.)
+- [x] `scripts/build-android` produces a release APK/AAB (arm64, IL2CPP) in one command. (release AAB built, 28 MB, 0 errors)
+- [x] Release build is signed with an upload keystore kept outside the repo. (built with a throwaway key from the PINBALL_KEYSTORE* variables; the real upload key is still to make)
 - [ ] App name, icon and package id are final.
 - [ ] Google Play closed test: a new personal developer account needs at least 12 testers opted in for 14 days before production access. Plan for this lead time.
 - [x] Privacy policy page exists (Play requires one even with no data collection).
@@ -82,3 +83,22 @@ Tick the frame-rate box once a cool-phone run of the 3-minute stress test stays 
 
 Elements and damage types, more stages, real art and music, iOS build, cloud saves.
 The data format keeps room for an element field.
+
+## Still open (audit 2026-12-14)
+
+What separates the game from v1, in the order I'd do it:
+
+1. **A31 pass** (Andrey, on the phone): the 3-minute stress run on a cool phone, a 10-minute normal session,
+   cold start time, 20:9 layout, and 30 minutes of logcat. This covers every box in section 5 and confirms the
+   editor ticks on the device.
+2. **Mechanics not yet checked by hand** (editor is enough): manual assist, power flip levels and the level 3
+   shockwave, combo damage step, windup telegraphs, power hits breaking barriers and interrupting, lose on HP and on
+   time, drain resetting the combo, every hero's passive and leader ability.
+3. **Meta not yet checked by hand:** new-profile starters and glimmer, fight reward formula, pull costs and disabled
+   buttons, rates (a 10,000-pull editor script is the quickest check), pity across restarts, limit break and the
+   glimmer conversion.
+4. **Save safety:** kill the app mid-fight, and corrupt the save file on purpose.
+5. **Art slots:** drop one real sprite into each slot in `docs/art-spec.md`.
+6. **Balance pass** (deferred by Andrey): enemy HP, damage and rewards for all 6 stages with follower damage in.
+7. **Release:** final app name, icon and package id (ask before the first upload), the real upload key, and the
+   Play closed test (12 testers for 14 days).
