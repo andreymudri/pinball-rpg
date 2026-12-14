@@ -387,9 +387,6 @@ namespace PinballRpg.Runtime
         {
             if (followers.Count == 0) return;
             float now = Time.time;
-            // Followers move at about the main ball's speed: keep each streak under TrailMaxPx.
-            float trailTime = FollowerRules.TrailTime(Ball.VelocityPx.magnitude);
-            foreach (var tr in followerTrails) tr.time = trailTime;
             replay.Prune(now - FollowerRules.Delay(FollowerRules.MaxFollowers - 1) - 0.5f);
             for (int i = 0; i < followers.Count; i++)
             {
@@ -399,6 +396,13 @@ namespace PinballRpg.Runtime
                     sr.enabled = false;
                     continue;
                 }
+                // Keep the streak under TrailMaxPx using this follower's own speed along the trail: it
+                // replays the past, so it can be much faster than the main ball is right now.
+                const float SpeedWindow = 0.02f;
+                float speed = trail.TrySample(now - FollowerRules.Delay(i) - SpeedWindow, out float px, out float py)
+                    ? Mathf.Sqrt((x - px) * (x - px) + (y - py) * (y - py)) / SpeedWindow
+                    : Ball.VelocityPx.magnitude;
+                followerTrails[i].time = FollowerRules.TrailTime(speed);
                 int hitter = i + 1;   // party index of this follower's hero
                 dueHits.Clear();
                 replay.Due(i, now - FollowerRules.Delay(i), dueHits);
