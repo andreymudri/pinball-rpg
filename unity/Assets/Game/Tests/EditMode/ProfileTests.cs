@@ -19,6 +19,10 @@ namespace PinballRpg.Tests
         }
 
         [Test]
+        public void NewProfile_StartsWith3000GlimmerByDefault() =>
+            Assert.That(ProfileRules.NewProfile(new[] { ("a", 3) }).glimmer, Is.EqualTo(3000));
+
+        [Test]
         public void TrySpend_FailsWhenShort_AndLeavesBalance()
         {
             var p = Starter();
@@ -83,6 +87,8 @@ namespace PinballRpg.Tests
             Assert.That(RewardRules.ForFight(CombatOutcome.Victory, false, 0f), Is.EqualTo(300));
             Assert.That(RewardRules.ForFight(CombatOutcome.Victory, false, 1f), Is.EqualTo(450));
             Assert.That(RewardRules.ForFight(CombatOutcome.Victory, true, 1f), Is.EqualTo(1150));
+            Assert.That(RewardRules.ForFight(CombatOutcome.Victory, false, 0.5f), Is.EqualTo(375));
+            Assert.That(RewardRules.ForFight(CombatOutcome.Victory, true, 0f), Is.EqualTo(1000));
         }
 
         [Test]
@@ -144,6 +150,70 @@ namespace PinballRpg.Tests
             var last = SummonRules.Summon(p, "b", BannerRules.Standard(), s => Pools[s], null, lowRolls, 1);
             Assert.That(last[0].Stars, Is.EqualTo(5));
             Assert.That(ProfileRules.PityFor(p, "b").pullsSinceTop, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Costs_SingleIs150_TenIs1500()
+        {
+            Assert.That(SummonRules.CostFor(1), Is.EqualTo(150));
+            Assert.That(SummonRules.CostFor(10), Is.EqualTo(1500));
+        }
+
+        [Test]
+        public void OneShortOfTenPull_RefusesTenButAllowsOne()
+        {
+            var p = ProfileRules.NewProfile(new[] { ("c1", 3) }, startingGlimmer: 1499);
+            Assert.That(SummonRules.Summon(p, "b", BannerRules.Standard(), s => Pools[s], null, new SystemRandom(3), 10), Is.Null);
+            Assert.That(p.glimmer, Is.EqualTo(1499));
+            Assert.That(SummonRules.Summon(p, "b", BannerRules.Standard(), s => Pools[s], null, new SystemRandom(3), 1), Has.Count.EqualTo(1));
+        }
+
+        // The v1 checklist's 10,000-pull check, through the same path the summon screen uses.
+        // The featured hero is also in the 5-star pool, as on the real banners.
+        [Test]
+        public void TenThousandSinglePulls_MatchRatesPityAndFeaturedShare()
+        {
+            var pools = new Dictionary<int, IReadOnlyList<string>>
+            {
+                { 3, new[] { "c1", "c2", "c3", "c4", "c5" } }, { 4, new[] { "r1", "r2", "r3" } }, { 5, new[] { "s1", "s2", "s3", "s4", "s5" } },
+            };
+            var p = ProfileRules.NewProfile(new[] { ("c1", 3) }, startingGlimmer: 0);
+            var rng = new SystemRandom(2026);
+            const int n = 10000;
+            var counts = new Dictionary<int, int> { { 3, 0 }, { 4, 0 }, { 5, 0 } };
+            int featured = 0, sinceTop = 0, longestGap = 0;
+            for (int i = 0; i < n; i++)
+            {
+                p.glimmer = SummonRules.CostFor(1);
+                var o = SummonRules.Summon(p, "b", BannerRules.Standard(), s => pools[s], new[] { "s1" }, rng, 1)[0];
+                counts[o.Stars]++;
+                sinceTop++;
+                if (o.Stars == 5)
+                {
+                    if (o.UnitId == "s1") featured++;
+                    longestGap = System.Math.Max(longestGap, sinceTop);
+                    sinceTop = 0;
+                }
+            }
+            // Pity at 80 lifts the 5-star share from 3% to about 3.3%.
+            Assert.That(counts[3] / (double)n, Is.EqualTo(0.85).Within(0.015), "3-star share");
+            Assert.That(counts[4] / (double)n, Is.EqualTo(0.12).Within(0.012), "4-star share");
+            Assert.That(counts[5] / (double)n, Is.InRange(0.027, 0.039), "5-star share");
+            Assert.That(featured / (double)counts[5], Is.EqualTo(0.5).Within(0.09), "featured share of 5-stars");
+            Assert.That(longestGap, Is.LessThanOrEqualTo(80), "hard pity");
+        }
+
+        [Test]
+        public void EveryTenPull_HasAFourStarOrBetter()
+        {
+            var p = Rich();
+            var rng = new SystemRandom(99);
+            for (int i = 0; i < 1000; i++)
+            {
+                p.glimmer = SummonRules.CostFor(10);
+                var r = SummonRules.Summon(p, "b", BannerRules.Standard(), s => Pools[s], new[] { "s1" }, rng, 10);
+                Assert.That(r.Max(o => o.Stars), Is.GreaterThanOrEqualTo(4), $"10-pull #{i}");
+            }
         }
 
         [Test]
