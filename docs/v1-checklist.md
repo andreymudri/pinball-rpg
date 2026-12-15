@@ -91,6 +91,19 @@ What separates the game from v1, in the order I'd do it:
 1. **A31 pass** (Andrey, on the phone): the 3-minute stress run on a cool phone, a 10-minute normal session,
    cold start time, 20:9 layout, and 30 minutes of logcat. This covers every box in section 5 and confirms the
    editor ticks on the device.
+   First pass 2026-12-15 over adb, with the thetowerbot running on the phone (155 % CPU, load 26, 1.1 GB swap),
+   so the numbers below are pessimistic and none of them ticks a box:
+   - FX stress: damage-number fades rewrote `TextMesh.color` on 80 meshes every frame (up to 10 ms of
+     `Mesh.CreateMesh` in an on-device profiler capture). Fading through a property block took `fx_ms` from
+     3–6 to about 1 and `main_ms` from 14–25 to 9–15.
+   - Even with no stress, single 33–67 ms frames show up where cheap Unity markers take 5–14 ms, which is the
+     main thread being preempted. Re-run the stress and 10-minute sessions with the bot paused.
+   - Cold start (non-dev APK) to Home: 6.7–10.5 s, with the Unity splash screen on. Dev builds add 10 s
+     waiting for the profiler, so time only non-dev builds.
+   - Layout: Home and fight fit at 1080x2400 (20:9). At 720x1280 (16:9) nothing is cut, but the field's top
+     wall runs behind the stage title and HP bar.
+   - The HUD's max speed reads up to 3690 px/s (4888 with ball stress) above the 3200 cap: the clamp runs in
+     `FixedUpdate` before the physics step, so a flipper hit can exceed it for one step. `TUNNELS` stayed 0.
 2. ~~**Mechanics not yet checked by hand.**~~ Done 2026-12-15 with an editor PlayMode smoke that drives the real
    `CombatDirector`. It calls the tap and power-flip handlers directly, so the touch input itself (tap vs hold on
    the A31 screen) is still to feel on the phone.

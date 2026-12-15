@@ -16,6 +16,7 @@ namespace PinballRpg.Runtime
             public float Age;
             public float Scale;
             internal TextMesh Text3D, Shadow3D;
+            internal MeshRenderer TextRenderer, ShadowRenderer;
         }
 
         public class CutIn
@@ -39,6 +40,10 @@ namespace PinballRpg.Runtime
         Font numberFont;
         float numberUnitScale = 1f;   // transform scale that makes a "0" one world unit tall
         readonly Stack<DamageNumber> numberPool = new Stack<DamageNumber>();
+        // Fades go through _Color on the renderer: setting TextMesh.color rebuilds the text mesh,
+        // which cost up to 10 ms a frame on the A31 with 40 numbers up.
+        MaterialPropertyBlock fadeBlock;   // created on first use: Unity forbids it in a field initializer
+        static readonly int ColorId = Shader.PropertyToID("_Color");
         Camera cam;
         Vector3 camBase;
         float trauma, stressTimer;
@@ -96,7 +101,13 @@ namespace PinballRpg.Runtime
                 n.Shadow3D.gameObject.SetActive(true);
                 return n;
             }
-            return new DamageNumber { Shadow3D = MakeTextMesh("NumberShadow", 9), Text3D = MakeTextMesh("Number", 10) };
+            var shadow = MakeTextMesh("NumberShadow", 9);
+            var text = MakeTextMesh("Number", 10);
+            return new DamageNumber
+            {
+                Shadow3D = shadow, Text3D = text,
+                ShadowRenderer = shadow.GetComponent<MeshRenderer>(), TextRenderer = text.GetComponent<MeshRenderer>(),
+            };
         }
 
         void ReturnNumber(DamageNumber n)
@@ -117,8 +128,15 @@ namespace PinballRpg.Runtime
             n.Text3D.transform.localScale = new Vector3(s, s, 1f);
             n.Shadow3D.transform.position = new Vector3(pos.x + 2f * PxSpace.Scale, pos.y - 2f * PxSpace.Scale, 0f);
             n.Shadow3D.transform.localScale = n.Text3D.transform.localScale;
-            n.Text3D.color = new Color(n.Color.r, n.Color.g, n.Color.b, 1f - k * k);
-            n.Shadow3D.color = new Color(0f, 0f, 0f, 0.6f * (1f - k));
+            SetAlpha(n.TextRenderer, 1f - k * k);
+            SetAlpha(n.ShadowRenderer, 0.6f * (1f - k));
+        }
+
+        void SetAlpha(MeshRenderer renderer, float alpha)
+        {
+            fadeBlock ??= new MaterialPropertyBlock();
+            fadeBlock.SetColor(ColorId, new Color(1f, 1f, 1f, alpha));
+            renderer.SetPropertyBlock(fadeBlock);
         }
 
         ParticleSystem CreateSparks()
@@ -245,6 +263,9 @@ namespace PinballRpg.Runtime
             n.Color = color;
             n.Scale = scale;
             n.Age = 0f;
+            // Mesh colors are set only here, with the text, so the mesh is built once per number.
+            n.Text3D.color = new Color(color.r, color.g, color.b, 1f);
+            n.Shadow3D.color = Color.black;
             n.Text3D.text = text;
             n.Shadow3D.text = text;
             PlaceNumber(n);
