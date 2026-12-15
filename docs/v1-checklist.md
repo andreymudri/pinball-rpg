@@ -54,9 +54,9 @@ Tick the frame-rate box once a cool-phone run of the 3-minute stress test stays 
 
 ## 4. Save and load
 
-- [ ] Profile saves after every pull, party change and fight result.
-- [ ] Killing the app mid-fight loses only that fight; the profile is intact on relaunch.
-- [ ] A corrupt save file is backed up and replaced with a new profile, not a crash.
+- [x] Profile saves after every pull, party change and fight result. (editor PlayMode smoke 2026-12-15: the file on disk changes and matches after each)
+- [x] Killing the app mid-fight loses only that fight; the profile is intact on relaunch. (editor PlayMode smoke 2026-12-15: nothing is written during a fight, pause included; saves go through a temp file, and a leftover temp file is recovered. A real kill on the A31 is still worth one try)
+- [x] A corrupt save file is backed up and replaced with a new profile, not a crash. (editor PlayMode smoke 2026-12-15: garbage, null bytes, empty, version 99 and a truncated file each give a new profile and a `profile.corrupt.*.json` backup with the bad bytes)
 - [x] Profile `version` field is checked on load, ready for migrations. (v1 to v2 checked 2026-12-12; a real v2 save loaded as v3 on 2026-12-14.)
 
 ## 5. Stability and performance
@@ -96,7 +96,7 @@ What separates the game from v1, in the order I'd do it:
    the A31 screen) is still to feel on the phone.
 3. ~~**Meta not yet checked by hand.**~~ Done 2026-12-15 (EditMode tests and an editor PlayMode smoke). Still worth
    a glance on the A31: a real app restart with pity mid-count.
-4. **Save safety:** kill the app mid-fight, and corrupt the save file on purpose.
+4. ~~**Save safety.**~~ Done 2026-12-15 in the editor. Still worth one real kill mid-fight on the A31.
 5. **Art slots:** drop one real sprite into each slot in `docs/art-spec.md`.
 6. **Balance pass** (deferred by Andrey): enemy HP, damage and rewards for all 6 stages with follower damage in.
 7. **Release:** final app name, icon and package id (ask before the first upload), the real upload key, and the
