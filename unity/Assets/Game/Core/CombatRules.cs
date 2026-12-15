@@ -136,5 +136,10 @@ namespace PinballRpg.Core
             if (clock.IsExpired) return CombatOutcome.DefeatTime;
             return CombatOutcome.Ongoing;
         }
+
+        /// The stage is cleared as soon as the last wave is down, before the next-wave delay
+        /// runs out. `waveDown` is true while that delay is running.
+        public static bool StageCleared(int waveIndex, int waveCount, bool waveDown) =>
+            waveIndex >= waveCount || (waveDown && waveIndex == waveCount - 1);
     }
 }

@@ -124,5 +124,24 @@ namespace PinballRpg.Tests
             var normal = new PullResult(5, featured: false, fromPity: false);
             Assert.That(GachaRules.PickUnit(normal, pool, featured, new ScriptedRandom(0.7)), Is.EqualTo("b"));
         }
+
+        [Test]
+        public void PickUnit_OffFeaturedResultNeverReturnsAFeaturedUnit()
+        {
+            // The featured hero is also in the top-rarity pool. A lost 50/50 must not pick it,
+            // or the featured share climbs above 50%.
+            var pool = new[] { "star", "a", "b" };
+            var featured = new[] { "star" };
+            var normal = new PullResult(5, featured: false, fromPity: false);
+            foreach (var v in new[] { 0.0, 0.4, 0.9 })
+                Assert.That(GachaRules.PickUnit(normal, pool, featured, new ScriptedRandom(v)), Is.Not.EqualTo("star"));
+        }
+
+        [Test]
+        public void PickUnit_OffFeaturedFallsBackToPoolWhenOnlyFeaturedRemain()
+        {
+            var normal = new PullResult(5, featured: false, fromPity: false);
+            Assert.That(GachaRules.PickUnit(normal, new[] { "star" }, new[] { "star" }, new ScriptedRandom(0.5)), Is.EqualTo("star"));
+        }
     }
 }

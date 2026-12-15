@@ -108,5 +108,8 @@ namespace PinballRpg.Core
                 if (chargeSeconds >= thresholds[i]) level = i + 1;
             return level;
         }
+
+        /// Flipper side for a tap at screen x: -1 = left half, +1 = right half.
+        public static int TapSide(float x, float screenWidth) => x < screenWidth / 2f ? -1 : 1;
     }
 }

@@ -102,5 +102,12 @@ namespace PinballRpg.Tests
         [TestCase(5f, 3)]
         public void LevelFor(float seconds, int expected) =>
             Assert.That(PowerFlipRules.LevelFor(seconds, Thresholds), Is.EqualTo(expected));
+
+        [TestCase(0f, -1)]
+        [TestCase(359f, -1)]
+        [TestCase(360f, 1)]
+        [TestCase(719f, 1)]
+        public void TapSide_SplitsTheScreenInHalf(float x, int expected) =>
+            Assert.That(PowerFlipRules.TapSide(x, 720f), Is.EqualTo(expected));
     }
 }

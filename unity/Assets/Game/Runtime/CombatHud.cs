@@ -46,7 +46,7 @@ namespace PinballRpg.Runtime
         {
             public Text Hp, Status;
             public int LastHp = int.MinValue;
-            public string LastStatus;
+            public int LastStatusKey = -1;
         }
 
         class SkillButton
@@ -530,13 +530,16 @@ namespace PinballRpg.Runtime
                         label.LastHp = e.Hp;
                         label.Hp.text = e.Hp.ToString();
                     }
-                    // The windup countdown changes every frame, so round it to tenths before comparing.
-                    string status = (e.Runner.IsWindingUp ? $"! {e.Runner.Timer:0.0}" : "")
-                                    + (e.BarrierUp ? " SHIELD" : "") + (e.Enraged ? " RAGE" : "");
-                    status = status.Trim();
-                    if (status != label.LastStatus)
+                    // The windup countdown changes every frame: compare a key built from tenths and flags,
+                    // and only build the string when the key changes.
+                    int tenths = e.Runner.IsWindingUp ? Mathf.RoundToInt(e.Runner.Timer * 10f) + 1 : 0;
+                    int key = tenths * 4 + (e.BarrierUp ? 1 : 0) + (e.Enraged ? 2 : 0);
+                    if (key != label.LastStatusKey)
                     {
-                        label.LastStatus = status;
+                        string status = (e.Runner.IsWindingUp ? $"! {e.Runner.Timer:0.0}" : "")
+                                        + (e.BarrierUp ? " SHIELD" : "") + (e.Enraged ? " RAGE" : "");
+                        status = status.Trim();
+                        label.LastStatusKey = key;
                         label.Status.text = status;
                         label.Status.color = e.Runner.IsWindingUp ? new Color(1f, 0.9f, 0.4f) : new Color(0.6f, 0.9f, 1f);
                     }
@@ -548,7 +551,7 @@ namespace PinballRpg.Runtime
                 enemyLabels[i].Hp.gameObject.SetActive(false);
                 enemyLabels[i].Status.gameObject.SetActive(false);
                 enemyLabels[i].LastHp = int.MinValue;
-                enemyLabels[i].LastStatus = null;
+                enemyLabels[i].LastStatusKey = -1;
             }
         }
     }
