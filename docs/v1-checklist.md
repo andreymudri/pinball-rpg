@@ -8,9 +8,9 @@ Reference device: Samsung Galaxy A31 (Android). Secondary: the Android emulator.
 Status (audit 2026-12-14, through PR 38): a box is ticked only when Andrey checked it in the editor (play mode or
 batchmode tests) or on the A31, or when it is a document in the repo. Each tick names where it was checked.
 Editor ticks still need one pass on the A31 before release (see "Still open" at the end).
-Performance: 60 FPS with ball and FX stress on in a fresh session (uGUI HUD, PR 14). A second back-to-back
-session dropped to about 10 FPS, most likely heat. Not re-measured since the follower balls and trails (PRs 26–38).
-Tick the frame-rate box once a cool-phone run of the 3-minute stress test stays above 50 FPS.
+Performance (A31, 2026-12-15, non-dev APK, thetowerbot off): smoothed 60 FPS with ball and FX stress on and in
+normal play. The earlier "10 FPS, most likely heat" session probably also ran with the thetowerbot on the phone.
+Tick the frame-rate box once a 3-minute stress run has no frame under 50 FPS.
 
 ## 1. Combat mechanics
 
@@ -61,12 +61,12 @@ Tick the frame-rate box once a cool-phone run of the 3-minute stress test stays 
 
 ## 5. Stability and performance
 
-- [ ] **Frame rate:** never below 50 FPS on the A31 during the 3-minute effects stress test (`session_min` in `[perf]`).
-- [ ] Normal play holds 60 FPS on the A31 over a 10-minute session.
-- [ ] No unhandled exceptions in logcat over 30 minutes of mixed play (fights, pulls, party edits).
-- [ ] Memory: no steady growth across 20 back-to-back fights (check with the Profiler on a dev build).
+- [ ] **Frame rate:** never below 50 FPS on the A31 during the 3-minute effects stress test (`session_min` in `[perf]`). (A31 2026-12-15: `window_min` 59–60 and `fx_ms` 0.5 across two stress fights, but each had one 33–34 ms frame, so `session_min` is 30)
+- [x] Normal play holds 60 FPS on the A31 over a 10-minute session. (A31 2026-12-15: 45 minutes, 20 fights in a row with auto-flip; smoothed 60 FPS in all 254 ten-second windows, no frame over 50 ms, 0–6 single 33 ms frames per fight)
+- [ ] No unhandled exceptions in logcat over 30 minutes of mixed play (fights, pulls, party edits). (A31 2026-12-15: none from the game over 45 minutes of fights; pulls and party edits not yet in a long session)
+- [ ] Memory: no steady growth across 20 back-to-back fights (check with the Profiler on a dev build). (A31 2026-12-15, `dumpsys meminfo` after each fight: PSS 211 MB after fight 2, 218 MB after fight 20, about 0.35 MB a fight; still to look at in the Profiler)
 - [x] App pause / resume (home button, screen off, phone call) does not break the fight clock or physics. (Auto-pause, PR 11, checked in the editor.)
-- [ ] Cold start to Home in under 5 seconds on the A31.
+- [x] Cold start to Home in under 5 seconds on the A31. (A31 2026-12-15, non-dev APK with the Unity splash off: 4.2–4.5 s over 6 runs, against 6.3–6.7 s with it on. The first launch after a reboot was not timed without the splash; with it, that one took 9.2 s)
 - [ ] Works in portrait at 720x1280 and on taller aspect ratios (20:9) without UI clipping.
 
 ## 6. Build and release
@@ -92,18 +92,22 @@ What separates the game from v1, in the order I'd do it:
    cold start time, 20:9 layout, and 30 minutes of logcat. This covers every box in section 5 and confirms the
    editor ticks on the device.
    First pass 2026-12-15 over adb, with the thetowerbot running on the phone (155 % CPU, load 26, 1.1 GB swap),
-   so the numbers below are pessimistic and none of them ticks a box:
+   so these first numbers were pessimistic. The bot's autostart is now off (its Termux:Boot script is in
+   `~/.termux/boot-disabled/`), and the section 5 notes come from a second pass with the phone idle:
    - FX stress: damage-number fades rewrote `TextMesh.color` on 80 meshes every frame (up to 10 ms of
      `Mesh.CreateMesh` in an on-device profiler capture). Fading through a property block took `fx_ms` from
      3–6 to about 1 and `main_ms` from 14–25 to 9–15.
    - Even with no stress, single 33–67 ms frames show up where cheap Unity markers take 5–14 ms, which is the
-     main thread being preempted. Re-run the stress and 10-minute sessions with the bot paused.
-   - Cold start (non-dev APK) to Home: 6.7–10.5 s, with the Unity splash screen on. Dev builds add 10 s
-     waiting for the profiler, so time only non-dev builds.
+     main thread being preempted. With the bot off they are gone; what remains is a single 33 ms frame now and then.
+   - Cold start: dev builds add 10 s waiting for the profiler, so time only non-dev builds. The Unity splash screen
+     cost about 2 s and is now off.
    - Layout: Home and fight fit at 1080x2400 (20:9). At 720x1280 (16:9) nothing is cut, but the field's top
      wall runs behind the stage title and HP bar.
    - The HUD's max speed reads up to 3690 px/s (4888 with ball stress) above the 3200 cap: the clamp runs in
      `FixedUpdate` before the physics step, so a flipper hit can exceed it for one step. `TUNNELS` stayed 0.
+     Left as is (Andrey, 2026-12-15).
+   Still to do on the phone: find the single 33 ms frame in stress fights, a long session with pulls and party
+   edits, the memory trend in the Profiler, the 16:9 field overlap, and the touch feel.
 2. ~~**Mechanics not yet checked by hand.**~~ Done 2026-12-15 with an editor PlayMode smoke that drives the real
    `CombatDirector`. It calls the tap and power-flip handlers directly, so the touch input itself (tap vs hold on
    the A31 screen) is still to feel on the phone.
