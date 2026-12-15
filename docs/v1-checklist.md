@@ -35,12 +35,12 @@ Tick the frame-rate box once a cool-phone run of the 3-minute stress test stays 
 
 ## 2. Meta and gacha
 
-- [ ] New profile: 3 starters in the party and 3000 glimmer.
-- [ ] Fight rewards: win pays 300 x (1 + 0.5 x remaining HP share), first clear adds 700, loss pays 50.
-- [ ] Single pull costs 150, 10-pull costs 1500; buttons are disabled when glimmer is short.
-- [ ] Rates 85 / 12 / 3 % for 3 / 4 / 5 stars; hard pity at 80; a 10-pull always has a 4-star or better; 50 % featured.
-- [ ] Pity persists across app restarts and is shown on the summon screen.
-- [ ] Duplicates raise limit break up to 4 (+8 % stats each); copies past that convert to glimmer.
+- [x] New profile: 3 starters in the party and 3000 glimmer. (editor PlayMode smoke 2026-12-15: Vanguard, Arcanist, Ranger, 3000)
+- [x] Fight rewards: win pays 300 x (1 + 0.5 x remaining HP share), first clear adds 700, loss pays 50. (EditMode tests at 0, 50 and 100% HP; `GameRoot.OnFightFinished` pays it)
+- [x] Single pull costs 150, 10-pull costs 1500; buttons are disabled when glimmer is short. (editor smoke: 1499 disables only x10, 149 disables both)
+- [x] Rates 85 / 12 / 3 % for 3 / 4 / 5 stars; hard pity at 80; a 10-pull always has a 4-star or better; 50 % featured. (EditMode: 10,000 pulls through `SummonRules`, 1000 ten-pulls)
+- [x] Pity persists across app restarts and is shown on the summon screen. (editor smoke: the saved file matches the on-screen count after 11 pulls)
+- [x] Duplicates raise limit break up to 4 (+8 % stats each); copies past that convert to glimmer. (editor smoke through real summons, plus EditMode)
 - [x] Collection shows owned and locked characters, stars and limit break. (editor, 15 heroes)
 - [x] Party editor: pick any 3 owned characters; the party is used in the next fight. (editor PlayMode test)
 - [x] Daily missions: 3 a day (reset at local midnight), 100 glimmer each and a 200 bonus for all three; progress comes from fights. (editor, PR 35; the midnight reset itself not yet seen)
@@ -94,9 +94,8 @@ What separates the game from v1, in the order I'd do it:
 2. **Mechanics not yet checked by hand** (editor is enough): manual assist, power flip levels and the level 3
    shockwave, combo damage step, windup telegraphs, power hits breaking barriers and interrupting, lose on HP and on
    time, drain resetting the combo, every hero's passive and leader ability.
-3. **Meta not yet checked by hand:** new-profile starters and glimmer, fight reward formula, pull costs and disabled
-   buttons, rates (a 10,000-pull editor script is the quickest check), pity across restarts, limit break and the
-   glimmer conversion.
+3. ~~**Meta not yet checked by hand.**~~ Done 2026-12-15 (EditMode tests and an editor PlayMode smoke). Still worth
+   a glance on the A31: a real app restart with pity mid-count.
 4. **Save safety:** kill the app mid-fight, and corrupt the save file on purpose.
 5. **Art slots:** drop one real sprite into each slot in `docs/art-spec.md`.
 6. **Balance pass** (deferred by Andrey): enemy HP, damage and rewards for all 6 stages with follower damage in.
