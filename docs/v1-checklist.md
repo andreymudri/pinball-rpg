@@ -15,22 +15,22 @@ Tick the frame-rate box once a cool-phone run of the 3-minute stress test stays 
 ## 1. Combat mechanics
 
 - [x] Auto-flip: flippers fire on their own when the ball is near; no input is needed to keep the ball alive. (editor, after the timing fix in PR 22)
-- [ ] Manual assist: tapping a side flips that flipper early.
-- [ ] Power flip: hold and release; three charge levels with speed and damage multipliers from `PhysicsTuning`.
-- [ ] Level 3 power flip shockwave damages every enemy on the field.
+- [x] Manual assist: tapping a side flips that flipper early. (editor PlayMode smoke 2026-12-15: a tap flips only that side; the touch itself still to feel on the A31)
+- [x] Power flip: hold and release; three charge levels with speed and damage multipliers from `PhysicsTuning`. (editor PlayMode smoke 2026-12-15: 2000/2600/3200 px/s and x2/x3/x4 for 1 s; hold-to-level mapping in EditMode)
+- [x] Level 3 power flip shockwave damages every enemy on the field. (editor PlayMode smoke 2026-12-15: 60 to each enemy, through a barrier, with the ball in or out of reach)
 - [x] Ball speed cap holds at every power level; no tunneling (`TUNNEL` never appears in logcat over a 10-minute session).
-- [ ] Combo counter rises on each hit, resets on drain, and raises damage per `CombatMath.ComboStep`.
+- [x] Combo counter rises on each hit, resets on drain, and raises damage per `CombatMath.ComboStep`. (editor PlayMode smoke 2026-12-15: 100 attack hits for 102, 104, then 200 at combo 50)
 - [x] Skill gauges charge from hits and combo; a full gauge fires the character's skill with its cut-in. (editor; own-gauge rule checked after PR 26)
 - [x] 3-character party: all three contribute stats and skills; shared HP pool. (editor, PR 26)
 - [x] Slot 1 is the leader: the main ball takes the leader's color and the leader ability applies. (editor: Vanguard leader gives exactly +20% HP)
 - [x] Two follower balls replay the main ball's trail, hit for 50% of their own hero's attack and fill their own gauge first. (editor: 15/15 shots from 1000 to 3200 px/s, PRs 27–30; streak ≤ 150 px, PR 38)
-- [ ] Passive and leader abilities: every hero's applies in fights (checked so far: Kestrel, Vanguard + Sorrel, Vanguard as leader).
-- [ ] Enemies: attack, barrier and summon actions with a visible windup telegraph.
-- [ ] Power hits break barriers and interrupt windups.
+- [x] Passive and leader abilities: every hero's applies in fights. (editor PlayMode smoke 2026-12-15: all 15 heroes as leader and in slot 2, checking HP, attack, gauge, damage taken and hits at combo 1/60, powered and on a boss; leader abilities apply only in slot 1)
+- [x] Enemies: attack, barrier and summon actions with a visible windup telegraph. (editor PlayMode smoke 2026-12-15: each fires after its windup, and the enemy's color pulses during it)
+- [x] Power hits break barriers and interrupt windups. (editor PlayMode smoke 2026-12-15: a normal hit is absorbed; a power hit breaks the barrier, deals full damage and the interrupted attack never lands)
 - [x] Boss enrages below its HP threshold. (editor, all 6 bosses)
 - [x] Waves advance when a wave is cleared; the stage is won after the last wave. (editor, stages 1–6)
-- [ ] Lose on party HP 0 **or** the time limit; a clear on the same frame as time-out counts as a win.
-- [ ] Drain: the ball respawns and the combo resets (best combo is kept for results).
+- [x] Lose on party HP 0 **or** the time limit; a clear on the same frame as time-out counts as a win. (editor PlayMode smoke 2026-12-15: DefeatHp, DefeatTime at 1.0 s, and a kill 0.3 s before time-out wins)
+- [x] Drain: the ball respawns and the combo resets (best combo is kept for results). (editor PlayMode smoke 2026-12-15)
 - [x] Result screen shows win or loss, reward, and Retry / Home.
 
 ## 2. Meta and gacha
@@ -91,9 +91,9 @@ What separates the game from v1, in the order I'd do it:
 1. **A31 pass** (Andrey, on the phone): the 3-minute stress run on a cool phone, a 10-minute normal session,
    cold start time, 20:9 layout, and 30 minutes of logcat. This covers every box in section 5 and confirms the
    editor ticks on the device.
-2. **Mechanics not yet checked by hand** (editor is enough): manual assist, power flip levels and the level 3
-   shockwave, combo damage step, windup telegraphs, power hits breaking barriers and interrupting, lose on HP and on
-   time, drain resetting the combo, every hero's passive and leader ability.
+2. ~~**Mechanics not yet checked by hand.**~~ Done 2026-12-15 with an editor PlayMode smoke that drives the real
+   `CombatDirector`. It calls the tap and power-flip handlers directly, so the touch input itself (tap vs hold on
+   the A31 screen) is still to feel on the phone.
 3. ~~**Meta not yet checked by hand.**~~ Done 2026-12-15 (EditMode tests and an editor PlayMode smoke). Still worth
    a glance on the A31: a real app restart with pity mid-count.
 4. **Save safety:** kill the app mid-fight, and corrupt the save file on purpose.
