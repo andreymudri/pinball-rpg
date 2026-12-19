@@ -530,6 +530,7 @@ namespace PinballRpg.Runtime
             if (cam != null)
             {
                 float toCanvas = W / Screen.width;
+                float fieldScale = FieldFraming.For(cam.aspect).Scale;
                 foreach (var e in d.Enemies)
                 {
                     if (!e.Alive) continue;
@@ -559,7 +560,7 @@ namespace PinballRpg.Runtime
                     var cp = new Vector2(sp.x * toCanvas, sp.y * toCanvas);
                     label.Hp.rectTransform.anchoredPosition = cp;
                     // Above the enemy, not on it: the body pulses yellow during a windup.
-                    label.Status.rectTransform.anchoredPosition = cp + new Vector2(0f, e.Def.radiusPx + 16f);
+                    label.Status.rectTransform.anchoredPosition = cp + new Vector2(0f, e.Def.radiusPx * fieldScale + 16f);
                     if (e.Hp != label.LastHp)
                     {
                         label.LastHp = e.Hp;

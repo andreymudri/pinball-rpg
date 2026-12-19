@@ -62,6 +62,47 @@ namespace PinballRpg.Runtime
         }
     }
 
+    /// Where the camera looks so the playable field sits between the combat HUD's bands. Screen units
+    /// are the HUD canvas units: 720 across, 720 / aspect tall. Field pixels map 1:1 to them on tall
+    /// phones; shorter screens (16:9, tablets) shrink the field until it fits.
+    public readonly struct FieldFraming
+    {
+        /// Canvas units the HUD keeps at the top (title, HP, effects) and bottom (power bar, skills).
+        public const float HudTop = 130f, HudBottom = 215f;
+        /// Field rows that must stay visible: from above the top wall to below the flipper tips.
+        public const float SpanTop = 10f, SpanBottom = 1110f;
+
+        /// Screen units per field pixel (at most 1).
+        public readonly float Scale;
+        /// The field pixel at the centre of the screen.
+        public readonly Vector2 CenterPx;
+        readonly float screenMid;
+
+        FieldFraming(float scale, Vector2 centerPx, float screenMid)
+        {
+            Scale = scale;
+            CenterPx = centerPx;
+            this.screenMid = screenMid;
+        }
+
+        public static FieldFraming For(float aspect)
+        {
+            float height = PxSpace.FieldWidth / Mathf.Max(0.01f, aspect);
+            float room = height - HudTop - HudBottom;
+            float scale = Mathf.Clamp(room / (SpanBottom - SpanTop), 0.1f, 1f);
+            float mid = HudTop + room / 2f;
+            float fieldMid = (SpanTop + SpanBottom) / 2f;
+            return new FieldFraming(scale, new Vector2(PxSpace.FieldWidth / 2f, fieldMid + (height / 2f - mid) / scale), mid);
+        }
+
+        /// Screen y (units, down from the top) of field row `yPx`.
+        public float FieldToScreenY(float yPx) => screenMid + (yPx - (SpanTop + SpanBottom) / 2f) * Scale;
+
+        public float OrthoSize(float aspect) => PxSpace.FieldWidth / Mathf.Max(0.01f, aspect) / Scale / 2f * PxSpace.Scale;
+
+        public Vector3 CameraPosition => new Vector3(CenterPx.x * PxSpace.Scale, -CenterPx.y * PxSpace.Scale, -10f);
+    }
+
     /// Placeholder art generated at runtime, so nothing depends on imported assets yet.
     public static class SpriteFactory
     {
