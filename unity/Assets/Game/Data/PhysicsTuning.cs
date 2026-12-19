@@ -13,13 +13,13 @@ namespace PinballRpg.Data
         public float ballBounce = 0.5f;
         public float ballFriction = 0.05f;
 
-        public float flipperLength = 150f;
+        public float flipperLength = 165f;
         public float flipperAngleDeg = 30f;
         public float flipTime = 0.07f;
         public float flipHold = 0.10f;
         public float flipCooldown = 0.05f;
         [Tooltip("Coarse filter: auto-flip only looks at the ball within this distance of the pivot.")]
-        public float autoFlipRadius = 175f;
+        public float autoFlipRadius = 190f;
         [Tooltip("Auto-flip fires when the ball is this many seconds from touching the resting blade, " +
                  "so the blade meets it mid-swing instead of swinging early and missing.")]
         public float autoFlipLeadTime = 0.04f;
