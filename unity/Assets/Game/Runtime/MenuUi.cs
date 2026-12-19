@@ -24,6 +24,7 @@ namespace PinballRpg.Runtime
         CharacterDef detail;
         readonly List<string> partyDraft = new List<string>();
         float toastTimer;
+        float quitArmed;
         int viewStage;
 
         RectTransform canvas, page, overlay;
@@ -63,11 +64,22 @@ namespace PinballRpg.Runtime
                 shownGlimmer = Root.Profile.glimmer;
                 glimmerText.text = $"Glimmer  {shownGlimmer}";
             }
+            if (quitArmed > 0f) quitArmed -= Time.unscaledDeltaTime;
             if (toastTimer > 0f)
             {
                 toastTimer -= Time.unscaledDeltaTime;
                 if (toastTimer <= 0f) toastBox.SetActive(false);
             }
+        }
+
+        /// Android back button: close the open detail, else go to Home, else quit on a second press.
+        public void Back()
+        {
+            if (detail != null) { detail = null; Rebuild(); return; }
+            if (current != Screen.Home) { Go(Screen.Home); return; }
+            if (quitArmed > 0f) { Application.Quit(); return; }
+            quitArmed = 2f;
+            Toast("Press back again to quit.");
         }
 
         void Toast(string text)
