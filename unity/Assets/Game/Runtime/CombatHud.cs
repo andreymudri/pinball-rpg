@@ -21,6 +21,8 @@ namespace PinballRpg.Runtime
         public System.Action OnHome;
 
         const float W = PxSpace.FieldWidth;
+        /// Pause sits in the top-right corner; with dev stats on, their toggles take that corner.
+        float PauseX => ShowDevStats ? 460f : W - 90f;
         float GuiScale => Screen.width / W;
         float GuiHeight => Screen.height / GuiScale;
 
@@ -31,7 +33,7 @@ namespace PinballRpg.Runtime
             float y = (Screen.height - screenPos.y) / GuiScale;
             bool bottomBar = y > GuiHeight - 170f;
             bool devToggles = ShowDevStats && y < 280f && x > 520f;
-            bool pauseButton = y < 100f && x > 450f && x < 540f;
+            bool pauseButton = y < 100f && x > PauseX - 10f && x < PauseX + 80f;
             return bottomBar || devToggles || pauseButton || Director.Paused || Director.Outcome != CombatOutcome.Ongoing;
         }
 
@@ -53,6 +55,8 @@ namespace PinballRpg.Runtime
         {
             public Button Button;
             public Text Label;
+            /// Gauge fill, rising from the bottom of the button.
+            public Image Fill;
             public int LastPct = -1;
             public bool LastReady;
         }
@@ -140,7 +144,7 @@ namespace PinballRpg.Runtime
             PlaceTop(effectsText.rectTransform, 40, 102, 480, 26);
 
             pauseButton = MakeButton(root, "Pause", "II", 22, Color.white, () => Director.SetPaused(true)).button;
-            PlaceTop((RectTransform)pauseButton.transform, 460, 24, 70, 60);
+            PlaceTop((RectTransform)pauseButton.transform, PauseX, 24, 70, 60);
 
             // Dev stats and toggles
             if (ShowDevStats)
@@ -169,6 +173,7 @@ namespace PinballRpg.Runtime
             powerBar = (RectTransform)powerGo.transform;
             powerBar.SetParent(root, false);
             PlaceBottom(powerBar, 30, 176, 660, 10);
+            Stretch(MakeImage(powerBar, "Track", new Color(1f, 1f, 1f, 0.1f)).rectTransform);
             powerFill = MakeImage(powerBar, "Fill", LevelColors[0]);
             var pf = powerFill.rectTransform;
             pf.anchorMin = new Vector2(0f, 0f);
@@ -196,7 +201,19 @@ namespace PinballRpg.Runtime
                 var m = d.Party[i];
                 var b = MakeButton(root, "Skill" + i, "", 22, m.Def.color, () => Director.TryUseSkill(index));
                 PlaceBottom((RectTransform)b.button.transform, 30 + i * 230, 30, 200, 130);
-                skillButtons.Add(new SkillButton { Button = b.button, Label = b.label });
+                // Charging: a dark button with the gauge rising in the hero's color and white text.
+                // Ready: the full color button with dark text, so it reads as tappable at a glance.
+                var colors = b.button.colors;
+                colors.disabledColor = new Color(m.Def.color.r * 0.22f, m.Def.color.g * 0.22f, m.Def.color.b * 0.22f, 1f);
+                b.button.colors = colors;
+                var fill = MakeImage((RectTransform)b.button.transform, "Fill",
+                    new Color(m.Def.color.r * 0.6f, m.Def.color.g * 0.6f, m.Def.color.b * 0.6f, 1f));
+                var fr = fill.rectTransform;
+                fr.anchorMin = Vector2.zero;
+                fr.anchorMax = new Vector2(1f, 0f);
+                fr.offsetMin = fr.offsetMax = Vector2.zero;
+                fill.transform.SetAsFirstSibling();   // under the label
+                skillButtons.Add(new SkillButton { Button = b.button, Label = b.label, Fill = fill });
             }
 
             // Skill cut-in band
@@ -239,7 +256,7 @@ namespace PinballRpg.Runtime
 
         GameObject MakeOverlay(string name, out Text title, out Text stats, out Text extra)
         {
-            var panel = MakeImage(root, name, new Color(0f, 0f, 0f, 0.6f));
+            var panel = MakeImage(root, name, new Color(0f, 0f, 0f, 0.75f));
             Stretch(panel.rectTransform);
             panel.raycastTarget = true;   // swallow taps behind the overlay
             title = MakeText(panel.rectTransform, "Title", 48, TextAnchor.MiddleCenter);
@@ -359,6 +376,13 @@ namespace PinballRpg.Runtime
             effectsText.text = s;
         }
 
+        static void AddOutline(Text t)
+        {
+            var o = t.gameObject.AddComponent<Outline>();
+            o.effectColor = new Color(0f, 0f, 0f, 0.85f);
+            o.effectDistance = new Vector2(1.5f, -1.5f);
+        }
+
         static void SetText(Text t, string s)
         {
             if (t != null && t.text != s) t.text = s;
@@ -440,8 +464,15 @@ namespace PinballRpg.Runtime
                     sb.LastPct = pct;
                     sb.LastReady = ready;
                     sb.Label.text = $"{m.Def.displayName}\n{m.Def.skill.displayName}\n{(ready ? "READY" : pct + "%")}";
+                    sb.Label.color = ready ? new Color(0.08f, 0.08f, 0.12f) : Color.white;
+                    sb.Label.fontStyle = ready ? FontStyle.Bold : FontStyle.Normal;
+                    sb.Fill.enabled = !ready;
+                    sb.Fill.rectTransform.anchorMax = new Vector2(1f, m.Gauge.Fraction);
                 }
                 sb.Button.interactable = ready && ongoing && !d.Paused;
+                // A ready skill breathes, so it catches the eye during play.
+                float pulse = ready && ongoing ? 1f + 0.04f * Mathf.Sin(Time.time * 8f) : 1f;
+                sb.Button.transform.localScale = new Vector3(pulse, pulse, 1f);
             }
 
             // Cut-in
@@ -509,6 +540,9 @@ namespace PinballRpg.Runtime
                         hp.rectTransform.anchorMin = hp.rectTransform.anchorMax = Vector2.zero;
                         st.rectTransform.anchorMin = st.rectTransform.anchorMax = Vector2.zero;
                         hp.rectTransform.sizeDelta = new Vector2(120f, 30f);
+                        // Enemies flash white on hits and pulse during windups: outline the text.
+                        AddOutline(hp);
+                        AddOutline(st);
                         st.rectTransform.sizeDelta = new Vector2(180f, 28f);
                         // Keep labels under the overlays and buttons.
                         hp.transform.SetSiblingIndex(1);
@@ -524,7 +558,8 @@ namespace PinballRpg.Runtime
                     Vector3 sp = cam.WorldToScreenPoint(PxSpace.ToWorld(e.PositionPx));
                     var cp = new Vector2(sp.x * toCanvas, sp.y * toCanvas);
                     label.Hp.rectTransform.anchoredPosition = cp;
-                    label.Status.rectTransform.anchoredPosition = cp + new Vector2(0f, -26f);
+                    // Above the enemy, not on it: the body pulses yellow during a windup.
+                    label.Status.rectTransform.anchoredPosition = cp + new Vector2(0f, e.Def.radiusPx + 16f);
                     if (e.Hp != label.LastHp)
                     {
                         label.LastHp = e.Hp;

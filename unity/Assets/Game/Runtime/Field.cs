@@ -28,9 +28,9 @@ namespace PinballRpg.Runtime
         public static readonly (Vector2 a, Vector2 b)[] Walls =
         {
             (new Vector2(20, 120), new Vector2(20, 880)),
-            (new Vector2(20, 880), new Vector2(170, 1010)),
+            (new Vector2(20, 880), new Vector2(185, 1003)),
             (new Vector2(700, 120), new Vector2(700, 880)),
-            (new Vector2(700, 880), new Vector2(550, 1010)),
+            (new Vector2(700, 880), new Vector2(535, 1003)),
             (new Vector2(20, 120), new Vector2(120, 20)),
             (new Vector2(120, 20), new Vector2(600, 20)),
             (new Vector2(600, 20), new Vector2(700, 120)),

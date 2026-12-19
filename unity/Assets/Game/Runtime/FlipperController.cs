@@ -118,30 +118,37 @@ namespace PinballRpg.Runtime
         void CheckAutoFlip()
         {
             if (state != State.Rest || timer > 0f || ball.Frozen) return;
-            Vector2 c = ball.Body.position;                          // world units, y up
-            Vector2 pivot = PxSpace.ToWorld(PivotPx);
-            if ((c - pivot).magnitude > t.autoFlipRadius * PxSpace.Scale) return;
+            if (ShouldAutoFlip(Side, PivotPx, ball.PositionPx, ball.VelocityPx, t)) Flip();
+        }
 
-            // Resting blade as a segment from the pivot to the tip.
-            float rad = restAngle * Mathf.Deg2Rad;
-            var along = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * (-Side);
-            Vector2 tip = pivot + along * (t.flipperLength * PxSpace.Scale);
-            Vector2 seg = tip - pivot;
-            float u = Mathf.Clamp01(Vector2.Dot(c - pivot, seg) / seg.sqrMagnitude);
-            Vector2 q = pivot + seg * u;
-            Vector2 toBall = c - q;
+        /// The auto-flip decision in field pixels (y down) for the flipper on `side` (-1 left, +1 right).
+        /// A ball sliding toward the tip near the pivot waits: the blade barely moves there, so a flip
+        /// only sends a ball that rolled off the side slope back up it, forever. It flips once the ball
+        /// reaches the sweet spot. A ball falling onto the pivot still flips, since waiting gains nothing.
+        public static bool ShouldAutoFlip(int side, Vector2 pivotPx, Vector2 ballPx, Vector2 velPx, PhysicsTuning t)
+        {
+            if ((ballPx - pivotPx).magnitude > t.autoFlipRadius) return false;
+
+            // Resting blade as a segment from the pivot to the tip, tilted down toward the centre.
+            float rad = t.flipperAngleDeg * Mathf.Deg2Rad;
+            var along = new Vector2(-side * Mathf.Cos(rad), Mathf.Sin(rad));
+            Vector2 seg = along * t.flipperLength;
+            float u = Mathf.Clamp01(Vector2.Dot(ballPx - pivotPx, seg) / seg.sqrMagnitude);
+            Vector2 toBall = ballPx - (pivotPx + seg * u);
             float dist = toBall.magnitude;
-            if (dist < 0.0001f) { Flip(); return; }
+            if (dist < 0.01f) return true;
             Vector2 n = toBall / dist;
-            if (n.y < 0f) return;                                    // ball is under the blade
+            if (n.y > 0f) return false;                              // ball is under the blade
 
-            float halfThickness = Mathf.Lerp(14f, 6f, u) * PxSpace.Scale;
-            float gap = dist - t.ballRadius * PxSpace.Scale - halfThickness;
-            if (gap <= t.autoFlipContactGap * PxSpace.Scale) { Flip(); return; }
+            float approach = -Vector2.Dot(velPx, n);                 // px/s toward the blade
+            float slide = Vector2.Dot(velPx, along);                 // px/s toward the tip
+            if (u < t.autoFlipSweetSpot && slide > 0f && slide >= approach) return false;
 
-            float approach = -Vector2.Dot(ball.Body.linearVelocity, n);   // units/s toward the blade
-            if (approach <= 0f) return;                              // moving away or sliding along
-            if (gap / approach <= t.autoFlipLeadTime) Flip();
+            float halfThickness = Mathf.Lerp(14f, 6f, u);
+            float gap = dist - t.ballRadius - halfThickness;
+            if (gap <= t.autoFlipContactGap) return true;
+            if (approach <= 0f) return false;                        // moving away or sliding along
+            return gap / approach <= t.autoFlipLeadTime;
         }
     }
 }
