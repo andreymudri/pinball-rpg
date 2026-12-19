@@ -30,6 +30,7 @@ namespace PinballRpg.Runtime
         Text glimmerText, toastText;
         GameObject toastBox;
         readonly List<Image> tabImages = new List<Image>();
+        Text dailyTabLabel;
         int shownGlimmer = int.MinValue;
 
         static readonly Color TabOn = new Color(1f, 0.85f, 0.4f);
@@ -103,6 +104,7 @@ namespace PinballRpg.Runtime
                 var b = MakeButton(canvas, "Tab" + tabs[i], tabs[i], 16, () => { Sfx.Play(Sfx.Cue.Click, 0.5f, 0f); Go(s); });
                 PlaceBottom((RectTransform)b.transform, 20 + i * tw, 20, tw - 8, 90);
                 tabImages.Add((Image)b.targetGraphic);
+                if (s == Screen.Daily) dailyTabLabel = b.GetComponentInChildren<Text>();
             }
 
             toastBox = MakeImage(canvas, "Toast", Panel).gameObject;
@@ -144,6 +146,9 @@ namespace PinballRpg.Runtime
             Clear(overlay);
             for (int i = 0; i < tabImages.Count; i++)
                 SetTint(tabImages[i].GetComponent<Button>(), (int)current == i ? TabOn : ButtonColor);
+            // Rewards waiting are easy to miss from another tab: count them on the Daily tab.
+            int ready = ClaimableDailies();
+            if (dailyTabLabel != null) dailyTabLabel.text = ready > 0 ? $"Daily ({ready})" : "Daily";
             switch (current)
             {
                 case Screen.Home: BuildHome(); break;
@@ -323,6 +328,23 @@ namespace PinballRpg.Runtime
             PlaceTop((RectTransform)bonus.transform, 0, by, aw, 90);
         }
 
+        int ClaimableDailies()
+        {
+            var daily = Root.Profile.daily;
+            if (daily?.missions == null) return 0;
+            int n = daily.missions.Count(m => m.Done && !m.claimed);
+            return n + (DailyRules.CanClaimBonus(Root.Profile) ? 1 : 0);
+        }
+
+        /// Party edits save as they happen, so leaving the tab never drops them. An empty party
+        /// can't be saved; the last saved one stays until a character is added.
+        void EditParty(System.Action change)
+        {
+            change();
+            if (partyDraft.Count > 0) Root.SetParty(partyDraft);
+            Rebuild();
+        }
+
         /// "LEADER" tag on the top-left of a party card: slot 1 is the main ball.
         void LeaderBadge(float x, float y)
         {
@@ -335,7 +357,7 @@ namespace PinballRpg.Runtime
 
         void BuildParty()
         {
-            PlaceTop(MakeText(page, "Hint", "Slot 1 is the leader. Tap a slot to clear it, a character to add.", 18, TextAnchor.UpperLeft,
+            PlaceTop(MakeText(page, "Hint", "Slot 1 leads. Tap a slot to clear it, a hero to add. Saved as you go.", 18, TextAnchor.UpperLeft,
                 wrap: true).rectTransform, 0, 0, W - 40, 34);
             for (int i = 0; i < 3; i++)
             {
@@ -344,7 +366,7 @@ namespace PinballRpg.Runtime
                 if (c != null)
                 {
                     MakeCard(page, i * 230, 44, 210, c, Root.LimitBreakOf(c.id), owned: true,
-                        onTap: () => { partyDraft.RemoveAt(slot); Rebuild(); });
+                        onTap: () => EditParty(() => partyDraft.RemoveAt(slot)));
                     if (i == 0) LeaderBadge(0, 44);
                 }
                 else
@@ -359,7 +381,7 @@ namespace PinballRpg.Runtime
                 .OrderByDescending(c => c.stars).ThenBy(c => c.displayName).ToList();
             const float cell = 128f;
             var content = MakeScroll(page, "Scroll", out _);
-            PlaceBand((RectTransform)content.parent, 0, 0, 340, 120);
+            PlaceBand((RectTransform)content.parent, 0, 0, 340, partyDraft.Count == 0 ? 60 : 0);
             for (int i = 0; i < ownedDefs.Count; i++)
             {
                 var c = ownedDefs[i];
@@ -368,7 +390,7 @@ namespace PinballRpg.Runtime
                 var b = MakeTextureButton(content, "Unit" + i, PortraitFactory.Get(c), () =>
                 {
                     if (partyDraft.Contains(c.id)) return;
-                    if (partyDraft.Count < 3) { partyDraft.Add(c.id); Rebuild(); }
+                    if (partyDraft.Count < 3) EditParty(() => partyDraft.Add(c.id));
                     else Toast("The party is full. Tap a slot to clear it first.");
                 }, inParty ? new Color(1f, 1f, 1f, 0.35f) : Color.white);
                 PlaceTop((RectTransform)b.transform, x, y, cell, cell);
@@ -376,11 +398,9 @@ namespace PinballRpg.Runtime
             }
             SetContentHeight(content, Mathf.CeilToInt(ownedDefs.Count / 5f) * (cell + 44));
 
-            var save = MakeButton(page, "Save", "Save party", 30, () =>
-            {
-                Toast(Root.SetParty(partyDraft) ? "Party saved." : "That party isn't valid.");
-            }, interactable: partyDraft.Count > 0, style: FontStyle.Bold);
-            PlaceBottom((RectTransform)save.transform, 60, 10, W - 160, 100);
+            if (partyDraft.Count == 0)
+                PlaceBottom(MakeText(page, "EmptyHint", "Add at least one character. Until then, fights use your last party.", 18,
+                    TextAnchor.MiddleCenter, wrap: true).rectTransform, 0, 0, W - 40, 50);
         }
 
         void BuildSettings()

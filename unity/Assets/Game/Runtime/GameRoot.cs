@@ -241,16 +241,22 @@ namespace PinballRpg.Runtime
             cam.orthographic = true;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.07f, 0.08f, 0.12f);
-            camHome = new Vector3(PxSpace.FieldWidth * PxSpace.Scale / 2f, -PxSpace.FieldHeight * PxSpace.Scale / 2f, -10f);
+            FrameField();
+        }
+
+        /// Fits the field between the combat HUD's bands for this screen shape (FieldFraming).
+        void FrameField()
+        {
+            var framing = FieldFraming.For(cam.aspect);
+            cam.orthographicSize = framing.OrthoSize(cam.aspect);
+            camHome = framing.CameraPosition;
             cam.transform.position = camHome;
         }
 
         void Update()
         {
-            // Keep the full field width visible on tall phones.
-            if (cam != null)
-                cam.orthographicSize = Mathf.Max(PxSpace.FieldHeight * PxSpace.Scale / 2f,
-                    PxSpace.FieldWidth * PxSpace.Scale / 2f / cam.aspect);
+            // Between fights only: the fight's screen shake moves the camera around camHome.
+            if (cam != null && director == null) FrameField();
         }
     }
 }

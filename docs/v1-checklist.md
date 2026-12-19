@@ -42,7 +42,7 @@ Tick the frame-rate box once a 3-minute stress run has no frame under 50 FPS.
 - [x] Pity persists across app restarts and is shown on the summon screen. (editor smoke: the saved file matches the on-screen count after 11 pulls)
 - [x] Duplicates raise limit break up to 4 (+8 % stats each); copies past that convert to glimmer. (editor smoke through real summons, plus EditMode)
 - [x] Collection shows owned and locked characters, stars and limit break. (editor, 15 heroes)
-- [x] Party editor: pick any 3 owned characters; the party is used in the next fight. (editor PlayMode test)
+- [x] Party editor: pick any 3 owned characters; the party is used in the next fight. (editor PlayMode test; since 2026-12-19 each edit saves at once, with no Save button to forget)
 - [x] Daily missions: 3 a day (reset at local midnight), 100 glimmer each and a 200 bonus for all three; progress comes from fights. (editor, PR 35; the midnight reset itself not yet seen)
 - [x] Gacha uses in-game currency only. No store, no ads, no purchase SDK in the shipped build.
 
@@ -67,7 +67,7 @@ Tick the frame-rate box once a 3-minute stress run has no frame under 50 FPS.
 - [ ] Memory: no steady growth across 20 back-to-back fights (check with the Profiler on a dev build). (A31 2026-12-15, `dumpsys meminfo` after each fight: PSS 211 MB after fight 2, 218 MB after fight 20, about 0.35 MB a fight; still to look at in the Profiler)
 - [x] App pause / resume (home button, screen off, phone call) does not break the fight clock or physics. (Auto-pause, PR 11, checked in the editor.)
 - [x] Cold start to Home in under 5 seconds on the A31. (A31 2026-12-15, non-dev APK with the Unity splash off: 4.2–4.5 s over 6 runs, against 6.3–6.7 s with it on. The first launch after a reboot was not timed without the splash; with it, that one took 9.2 s)
-- [ ] Works in portrait at 720x1280 and on taller aspect ratios (20:9) without UI clipping.
+- [x] Works in portrait at 720x1280 and on taller aspect ratios (20:9) without UI clipping. (A31 2026-12-19 with `wm size 720x1280`: the camera now fits the field between the HUD bands, so at 16:9 the field shrinks to 0.86 instead of running under the title, pause button and skill buttons; 20:9 keeps full scale)
 
 ## 6. Build and release
 
