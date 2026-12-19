@@ -14,7 +14,7 @@ Tick the frame-rate box once a 3-minute stress run has no frame under 50 FPS.
 
 ## 1. Combat mechanics
 
-- [x] Auto-flip: flippers fire on their own when the ball is near; no input is needed to keep the ball alive. (editor, after the timing fix in PR 22)
+- [x] Auto-flip: flippers fire on their own when the ball is near; no input is needed to keep the ball alive. (editor, after the timing fix in PR 22; A31 2026-12-19: a ball rolling off either side slope used to bounce between the slope and the flipper pivot for the rest of the fight, 130–148 s of every 180 s in an editor sim. The slope now meets the blade top and the auto-flip waits for the sweet spot: back in play in about 1 s)
 - [x] Manual assist: tapping a side flips that flipper early. (editor PlayMode smoke 2026-12-15: a tap flips only that side; the touch itself still to feel on the A31)
 - [x] Power flip: hold and release; three charge levels with speed and damage multipliers from `PhysicsTuning`. (editor PlayMode smoke 2026-12-15: 2000/2600/3200 px/s and x2/x3/x4 for 1 s; hold-to-level mapping in EditMode)
 - [x] Level 3 power flip shockwave damages every enemy on the field. (editor PlayMode smoke 2026-12-15: 60 to each enemy, through a barrier, with the ball in or out of reach)

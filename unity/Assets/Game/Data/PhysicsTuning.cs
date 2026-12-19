@@ -25,6 +25,9 @@ namespace PinballRpg.Data
         public float autoFlipLeadTime = 0.04f;
         [Tooltip("A ball this close to the resting blade (px) is flipped right away, e.g. when it rolls down the blade.")]
         public float autoFlipContactGap = 6f;
+        [Tooltip("A ball sliding toward the tip closer to the pivot than this share of the blade waits for the " +
+                 "sweet spot. Flipping at the pivot sent a ball off the side slope straight back up it.")]
+        [Range(0f, 1f)] public float autoFlipSweetSpot = 0.35f;
         [Tooltip("Engine-independent fix that guarantees the flipper's surface speed on contact.")]
         public bool flipAssist = true;
 
