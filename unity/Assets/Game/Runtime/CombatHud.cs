@@ -15,6 +15,8 @@ namespace PinballRpg.Runtime
         public FxSystem Fx;
         public PerfMonitor Perf;
         public bool ShowDevStats = true;
+        /// How to play, over the field at the start of the fight (first fights only).
+        public bool ShowControlsHint;
         /// Extra line on the result screen (rewards).
         public string ResultExtra;
         public System.Action OnRetry;
@@ -76,7 +78,9 @@ namespace PinballRpg.Runtime
         Image cutInImage;
         Text cutInTitle, cutInSubtitle;
         GameObject pausePanel, resultPanel, nextButton;
-        Text waveBanner;
+        Text waveBanner, controlsHint;
+        float controlsHintTimer;
+        const float ControlsHintTime = 6f;
         float waveBannerTimer;
         int bannerWave;
         const float WaveBannerTime = 1.4f;
@@ -261,6 +265,16 @@ namespace PinballRpg.Runtime
             PlaceCenter(waveBanner.rectTransform, 0, 20, W, 140);   // below the enemy rows
             waveBanner.gameObject.SetActive(false);
             bannerWave = d.WaveIndex;
+
+            if (ShowControlsHint)
+            {
+                controlsHint = MakeText(root, "ControlsHint", 24, TextAnchor.MiddleCenter);
+                controlsHint.text = "Tap left or right to flip\nHold, then release, to power flip\nTap a skill when it says READY";
+                controlsHint.lineSpacing = 1.3f;
+                AddOutline(controlsHint);
+                PlaceCenter(controlsHint.rectTransform, 0, 60, W, 140);
+                controlsHintTimer = ControlsHintTime;
+            }
 
             built = true;
             Refresh();
@@ -535,6 +549,15 @@ namespace PinballRpg.Runtime
                 var c = waveBanner.color;
                 waveBanner.color = new Color(c.r, c.g, c.b, a);
                 if (waveBannerTimer <= 0f || !ongoing) { waveBannerTimer = 0f; waveBanner.gameObject.SetActive(false); }
+            }
+
+            // Controls hint: fades out after a few seconds, or soon after the first touch.
+            if (controlsHint != null && controlsHintTimer > 0f)
+            {
+                if (d.PowerInput.Charging && controlsHintTimer > 0.6f) controlsHintTimer = 0.6f;
+                controlsHintTimer -= Time.deltaTime;
+                controlsHint.color = new Color(1f, 1f, 1f, Mathf.Clamp01(controlsHintTimer / 0.6f) * 0.95f);
+                if (controlsHintTimer <= 0f || !ongoing) controlsHint.gameObject.SetActive(false);
             }
 
             // Party hit flash

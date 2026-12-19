@@ -8,6 +8,7 @@ namespace PinballRpg.Runtime
         const string SoundKey = "settings.sound_on";
         const string VolumeKey = "settings.volume";
         const string DevStatsKey = "settings.dev_stats";
+        const string FightsStartedKey = "tips.fights_started";
 
         public static bool SoundOn
         {
@@ -20,6 +21,13 @@ namespace PinballRpg.Runtime
         {
             get => Mathf.Clamp01(PlayerPrefs.GetFloat(VolumeKey, 0.8f));
             set { PlayerPrefs.SetFloat(VolumeKey, Mathf.Clamp01(value)); PlayerPrefs.Save(); }
+        }
+
+        /// Fights started on this phone, for the first-fight controls hint.
+        public static int FightsStarted
+        {
+            get => PlayerPrefs.GetInt(FightsStartedKey, 0);
+            set { PlayerPrefs.SetInt(FightsStartedKey, value); PlayerPrefs.Save(); }
         }
 
         /// The FPS readout and stress toggles in fights. On by default only in development builds,
