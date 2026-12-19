@@ -270,6 +270,13 @@ namespace PinballRpg.Runtime
         {
             // Between fights only: the fight's screen shake moves the camera around camHome.
             if (cam != null && director == null) FrameField();
+
+            // Android back arrives as Escape with the legacy input manager.
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (hud != null) hud.Back();
+                else if (menu != null && menu.enabled) menu.Back();
+            }
         }
     }
 }

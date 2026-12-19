@@ -30,6 +30,14 @@ namespace PinballRpg.Runtime
         float GuiScale => Screen.width / W;
         float GuiHeight => Screen.height / GuiScale;
 
+        /// Android back button: pause or resume the fight; on the result screen, go Home.
+        public void Back()
+        {
+            if (Director == null) return;
+            if (Director.Outcome != CombatOutcome.Ongoing) { OnHome?.Invoke(); return; }
+            Director.SetPaused(!Director.Paused);
+        }
+
         /// Screen position (pixels, y up) -> over a HUD control?
         public bool IsOverHud(Vector2 screenPos)
         {
@@ -275,6 +283,9 @@ namespace PinballRpg.Runtime
                 PlaceCenter(controlsHint.rectTransform, 0, 60, W, 140);
                 controlsHintTimer = ControlsHintTime;
             }
+            // Banners sit under the pause and result overlays (created earlier, so move them below).
+            waveBanner.transform.SetSiblingIndex(pausePanel.transform.GetSiblingIndex());
+            if (controlsHint != null) controlsHint.transform.SetSiblingIndex(pausePanel.transform.GetSiblingIndex());
 
             built = true;
             Refresh();
