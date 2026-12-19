@@ -63,6 +63,18 @@ namespace PinballRpg.Tests
         }
 
         [Test]
+        public void BallFallingOntoTheTipFlipsInTime()
+        {
+            // 50 px above the tip at 1500 px/s: inside the lead time. The coarse radius must cover the
+            // blade plus the ball plus that lead, or a longer blade misses balls coming down on its tip.
+            float rad = t.flipperAngleDeg * Mathf.Deg2Rad;
+            var along = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+            var up = new Vector2(along.y, -along.x);
+            Vector2 ball = Pivot + along * t.flipperLength + up * (t.ballRadius + 6f + 50f);
+            Assert.IsTrue(Decide(ball, -up * 1500f));
+        }
+
+        [Test]
         public void BallFarAwayDoesNothing()
         {
             Assert.IsFalse(Decide(new Vector2(360f, 400f), new Vector2(0f, 500f)));
