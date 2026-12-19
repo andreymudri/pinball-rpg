@@ -32,6 +32,7 @@ namespace PinballRpg.Runtime
         StageDef fightStage;
         bool advanceOnHome;
 
+        const int ControlsHintFights = 3;
         readonly IRandom rng = new SystemRandom();
         CombatDirector director;
         CombatHud hud;
@@ -163,6 +164,9 @@ namespace PinballRpg.Runtime
             perf.Director = director;
             hud = director.gameObject.AddComponent<CombatHud>();
             hud.ShowDevStats = GameSettings.DevStats;
+            // The controls are never explained anywhere else: show them in the first few fights.
+            GameSettings.FightsStarted++;
+            hud.ShowControlsHint = GameSettings.FightsStarted <= ControlsHintFights;
             hud.Director = director;
             hud.Fx = fx;
             hud.Perf = perf;
