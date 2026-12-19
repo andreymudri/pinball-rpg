@@ -217,6 +217,15 @@ namespace PinballRpg.Runtime
                 director.SkillsUsed, director.Combo.Best));
             ProfileStore.Save(Profile);
             advanceOnHome |= firstClear;
+            int next = Stages.IndexOf(fightStage) + 1;
+            if (outcome == CombatOutcome.Victory && next < Stages.Count && IsStageUnlocked(next))
+                hud.OnNext = () =>
+                {
+                    advanceOnHome = false;
+                    EndBattle();
+                    SelectStage(next);
+                    StartBattle();
+                };
             hud.ResultExtra = $"+{reward} glimmer{(firstClear ? " (first clear!)" : "")}   +{xp} XP" +
                               (levelUps.Count > 0 ? $"\nLevel up: {string.Join(", ", levelUps)}" : "");
             Debug.Log($"[profile] reward={reward} first_clear={firstClear} glimmer={Profile.glimmer}");

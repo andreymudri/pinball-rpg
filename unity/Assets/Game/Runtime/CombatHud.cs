@@ -19,6 +19,8 @@ namespace PinballRpg.Runtime
         public string ResultExtra;
         public System.Action OnRetry;
         public System.Action OnHome;
+        /// Set after a win when the next stage is open: the result screen offers it directly.
+        public System.Action OnNext;
 
         const float W = PxSpace.FieldWidth;
         /// Pause sits in the top-right corner; with dev stats on, their toggles take that corner.
@@ -73,7 +75,11 @@ namespace PinballRpg.Runtime
         RectTransform cutInBand;
         Image cutInImage;
         Text cutInTitle, cutInSubtitle;
-        GameObject pausePanel, resultPanel;
+        GameObject pausePanel, resultPanel, nextButton;
+        Text waveBanner;
+        float waveBannerTimer;
+        int bannerWave;
+        const float WaveBannerTime = 1.4f;
         Text resultTitle, resultStats, resultExtra;
         RectTransform powerBar;
         readonly List<RectTransform> powerTicks = new List<RectTransform>();
@@ -240,7 +246,21 @@ namespace PinballRpg.Runtime
             // Result overlay
             resultPanel = MakeOverlay("Result", out resultTitle, out resultStats, out resultExtra);
             AddOverlayButtons(resultPanel, "Retry", () => OnRetry?.Invoke(), "Home", () => OnHome?.Invoke());
+            var next = MakeButton((RectTransform)resultPanel.transform, "Next", "Next stage  >", 26, new Color(1f, 0.85f, 0.4f),
+                () => OnNext?.Invoke());
+            next.label.fontStyle = FontStyle.Bold;
+            PlaceCenter((RectTransform)next.button.transform, W / 2 - 250, 170, 500, 90);
+            nextButton = next.button.gameObject;
+            nextButton.SetActive(false);
             resultPanel.SetActive(false);
+
+            // "WAVE 2/4" between waves, so a new wave never just appears.
+            waveBanner = MakeText(root, "WaveBanner", 52, TextAnchor.MiddleCenter);
+            waveBanner.fontStyle = FontStyle.Bold;
+            AddOutline(waveBanner);
+            PlaceCenter(waveBanner.rectTransform, 0, 20, W, 140);   // below the enemy rows
+            waveBanner.gameObject.SetActive(false);
+            bannerWave = d.WaveIndex;
 
             built = true;
             Refresh();
@@ -497,6 +517,26 @@ namespace PinballRpg.Runtime
             }
             else if (cutInBand.gameObject.activeSelf) cutInBand.gameObject.SetActive(false);
 
+            // Wave banner: fades in fast, holds, fades out.
+            if (d.WaveIndex != bannerWave && d.WaveIndex < d.WaveCount && ongoing)
+            {
+                bannerWave = d.WaveIndex;
+                bool boss = d.Enemies.Exists(e => e.Def.isBoss);
+                waveBanner.text = $"WAVE {d.WaveIndex + 1}/{d.WaveCount}" + (boss ? "\n<size=30>BOSS</size>" : "");
+                waveBanner.color = boss ? new Color(1f, 0.45f, 0.4f) : Color.white;
+                waveBannerTimer = WaveBannerTime;
+                waveBanner.gameObject.SetActive(true);
+            }
+            if (waveBannerTimer > 0f)
+            {
+                waveBannerTimer -= Time.deltaTime;
+                float age = WaveBannerTime - waveBannerTimer;
+                float a = Mathf.Clamp01(age / 0.15f) * Mathf.Clamp01(waveBannerTimer / 0.4f);
+                var c = waveBanner.color;
+                waveBanner.color = new Color(c.r, c.g, c.b, a);
+                if (waveBannerTimer <= 0f || !ongoing) { waveBannerTimer = 0f; waveBanner.gameObject.SetActive(false); }
+            }
+
             // Party hit flash
             bool flashOn = d.DamageFlash > 0f;
             if (flash.enabled != flashOn) flash.enabled = flashOn;
@@ -518,6 +558,7 @@ namespace PinballRpg.Runtime
                 };
                 resultStats.text = $"time {d.Clock.Elapsed:0.0}s   best combo {d.Combo.Best}";
                 resultExtra.text = ResultExtra ?? "";
+                nextButton.SetActive(OnNext != null);
             }
         }
 
