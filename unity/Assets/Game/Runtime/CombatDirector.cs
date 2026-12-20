@@ -188,7 +188,7 @@ namespace PinballRpg.Runtime
         void SpawnWave(int index)
         {
             WaveIndex = index;
-            foreach (var e in Enemies) if (e != null) Destroy(e.gameObject);
+            foreach (var e in Enemies) if (e != null) e.Release();
             Enemies.Clear();
             enemyByCollider.Clear();
             enemyIds.Clear();

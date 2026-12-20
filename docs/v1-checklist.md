@@ -61,10 +61,10 @@ Tick the frame-rate box once a 3-minute stress run has no frame under 50 FPS.
 
 ## 5. Stability and performance
 
-- [ ] **Frame rate:** never below 50 FPS on the A31 during the 3-minute effects stress test (`session_min` in `[perf]`). (A31 2026-12-15: `window_min` 59–60 and `fx_ms` 0.5 across two stress fights, but each had one 33–34 ms frame, so `session_min` is 30)
+- [ ] **Frame rate:** never below 50 FPS on the A31 during the 3-minute effects stress test (`session_min` in `[perf]`). (A31 2026-12-15: `window_min` 59–60 and `fx_ms` 0.5 across two stress fights, but each had one 33–34 ms frame, so `session_min` is 30. A31 2026-12-20: still 0.7–1.5 single 33 ms frames a minute in stress fights. They are not in the game's code: on those frames gui+fx+sim take under 4 ms, there is no GC, no font atlas rebuild, and they stay with Optimized Frame Pacing off and with damage numbers off. Profiler and Perfetto captures put the time in engine and system work instead (waiting for the present, a one-off `Render.Mesh`, the main thread running 11 ms while a Play Services thread held a big core). The phone also had about 1 GB in swap with The Tower in the background)
 - [x] Normal play holds 60 FPS on the A31 over a 10-minute session. (A31 2026-12-15: 45 minutes, 20 fights in a row with auto-flip; smoothed 60 FPS in all 254 ten-second windows, no frame over 50 ms, 0–6 single 33 ms frames per fight)
 - [x] No unhandled exceptions in logcat over 30 minutes of mixed play (fights, pulls, party edits). (A31 2026-12-15: none from the game over 45 minutes of fights. A31 2026-12-19: an adb-driven 36-minute soak, 9 fights with skill taps, 8 pulls, party edits, daily claims and tab changes between fights, with no exception, crash or fatal in logcat)
-- [ ] Memory: no steady growth across 20 back-to-back fights (check with the Profiler on a dev build). (A31 2026-12-15, `dumpsys meminfo` after each fight: PSS 211 MB after fight 2, 218 MB after fight 20, about 0.35 MB a fight; still to look at in the Profiler. A31 2026-12-19 mixed soak: 230 MB after fight 1, then 246–252 MB flat over fights 2–9)
+- [x] Memory: no steady growth across 20 back-to-back fights (check with the Profiler on a dev build). (A31 2026-12-15, `dumpsys meminfo` after each fight: PSS 211 MB after fight 2, 218 MB after fight 20, about 0.35 MB a fight; still to look at in the Profiler. A31 2026-12-19 mixed soak: 230 MB after fight 1, then 246–252 MB flat over fights 2–9. A31 2026-12-20, dev build, Profiler counters after each of 20 fights: Total Used Memory 109 MB after fight 1, then 120–126 MB with no trend, GC used 3.4–5.1 MB. Object Count rose about 10 a fight because each enemy's `PhysicsMaterial2D` outlived the waves before the last; with `EnemyUnit.Release` it went to 1105–1145 over 10 fights, about 4 a fight, within the noise of sampling mid-fight)
 - [x] App pause / resume (home button, screen off, phone call) does not break the fight clock or physics. (Auto-pause, PR 11, checked in the editor.)
 - [x] Cold start to Home in under 5 seconds on the A31. (A31 2026-12-15, non-dev APK with the Unity splash off: 4.2–4.5 s over 6 runs, against 6.3–6.7 s with it on. The first launch after a reboot was not timed without the splash; with it, that one took 9.2 s)
 - [x] Works in portrait at 720x1280 and on taller aspect ratios (20:9) without UI clipping. (A31 2026-12-19 with `wm size 720x1280`: the camera now fits the field between the HUD bands, so at 16:9 the field shrinks to 0.86 instead of running under the title, pause button and skill buttons; 20:9 keeps full scale)
@@ -106,8 +106,8 @@ What separates the game from v1, in the order I'd do it:
    - The HUD's max speed reads up to 3690 px/s (4888 with ball stress) above the 3200 cap: the clamp runs in
      `FixedUpdate` before the physics step, so a flipper hit can exceed it for one step. `TUNNELS` stayed 0.
      Left as is (Andrey, 2026-12-15).
-   Still to do on the phone: find the single 33 ms frame in stress fights, a long session with pulls and party
-   edits, the memory trend in the Profiler, the 16:9 field overlap, and the touch feel.
+   Still to do on the phone: the touch feel. The single 33 ms frame in stress fights was traced on 2026-12-20
+   to engine and system work, not game code (section 5).
 2. ~~**Mechanics not yet checked by hand.**~~ Done 2026-12-15 with an editor PlayMode smoke that drives the real
    `CombatDirector`. It calls the tap and power-flip handlers directly, so the touch input itself (tap vs hold on
    the A31 screen) is still to feel on the phone.

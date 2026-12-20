@@ -47,6 +47,21 @@ namespace PinballRpg.Runtime
             return e;
         }
 
+        /// Removes the enemy from the field, with the physics material it made for itself:
+        /// that is an asset, so destroying the GameObject alone would leave it behind.
+        public void Release()
+        {
+            if (Collider != null && Collider.sharedMaterial != null) Discard(Collider.sharedMaterial);
+            Discard(gameObject);
+        }
+
+        // Destroy is deferred and edit mode refuses it; DestroyImmediate covers tests.
+        static void Discard(Object o)
+        {
+            if (Application.isPlaying) Destroy(o);
+            else DestroyImmediate(o);
+        }
+
         /// Advances the pattern. Returns true with the action when one fires.
         public bool Tick(float dt, out EnemyAction fired)
         {
