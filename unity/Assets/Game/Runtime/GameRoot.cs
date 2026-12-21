@@ -180,6 +180,7 @@ namespace PinballRpg.Runtime
         {
             if (director == null) return;
             director.ReleaseRuntimeAssets();
+            Destroy(director.Setup);   // the RuntimeFight made in StartBattle, not the loaded asset
             Destroy(director.gameObject);
             director = null;
             hud = null;
